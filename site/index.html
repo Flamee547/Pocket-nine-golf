@@ -715,8 +715,9 @@ function finish(){
   const name=n===1?"Hole in one!":d<=-2?"Eagle!":d===-1?"Birdie!":d===0?"Par":d===1?"Bogey":d===2?"Double bogey":`${d} over`;
   const text=`${n} ${n===1?"stroke":"strokes"} on a par ${h.par}.`;
   if(testing){
-    if(!restoring)markBeaten();
-    later(name,ONLINE?text+" Course beaten, so you can publish it.":text,[...(ONLINE?[["Publish",()=>publish(draft,()=>edit())]]:[]),["Back to editor",()=>edit()],["Play again",()=>playCourse(course,true)]]);
+    const ok=d<=0;if(ok&&!restoring)markBeaten();
+    const can=ONLINE&&(ok||beaten(draft));
+    later(name,!ONLINE?text:ok?text+" Course beaten, so you can publish it.":`${text} Finish in ${h.par} ${h.par===1?"stroke":"strokes"} or fewer to ${can?"count":"publish it"}.`,[...(can?[["Publish",()=>publish(draft,()=>edit())]]:[]),["Back to editor",()=>edit()],["Play again",()=>playCourse(course,true)]]);
   }
   else if(st.hole<course.length-1)later(name,text,[["Next hole",()=>{load(st.hole+1);cv.focus()}]]);
   else if(roundKey(course)){
@@ -770,22 +771,23 @@ const items=snap=>{const a=snap.exists?snap.data().items:[];return Array.isArray
 const NOPE="Online levels aren't available here. Open the game on claude.ai while signed in.";
 /* a fingerprint of the layout: publishing needs a win on exactly this one (name and par can change) */
 const sig=l=>JSON.stringify([l.tee,l.cup,l.walls,l.sand,l.water,l.slopes,l.bumpers,l.movers.map(m=>[m.x,m.y,m.w,m.amp,m.speed,!!m.v]),...(l.blocks?.length||l.ice?.length?[l.blocks,l.ice]:[]),...(l.lava?.length?[{lava:l.lava}]:[]),...(l.size?[{size:l.size}]:[])]);
-const beaten=l=>l.beaten===sig(l);
+/* a course counts as beaten only when its maker finished in par or under, so par is part of the record */
+const proof=l=>`par${l.par}:${sig(l)}`,beaten=l=>l.beaten===proof(l);
 function markBeaten(){
-  draft.beaten=sig(draft);
+  draft.beaten=proof(draft);
   const saved=levels.find(l=>l.id===draft.id);
-  if(saved&&sig(saved)===draft.beaten){saved.beaten=draft.beaten;store("golfLevels",levels)}
+  if(saved&&proof(saved)===draft.beaten){saved.beaten=draft.beaten;store("golfLevels",levels)}
 }
 async function publish(level,back){
-  if(!beaten(level))return panel("Beat it first","You have to sink the ball on your own course before you can publish it.",[["Play it now",()=>{edit(level===draft?draft:copy(level));test()}],["Back",back]]);
+  if(SUPA&&!session)return panel("Sign in to publish","You need an account to publish levels. Signing in reloads the game, so save your level first. Creating a new account keeps your saved levels.",[["Create account",()=>account(true)],["Sign in",()=>account(false)],["Back",back]]);
+  if(!beaten(level))return panel("Beat it first",`Finish your own course in par ${level.par} or under before you can publish it.`,[["Play it now",()=>{edit(level===draft?draft:copy(level));test()}],["Back",back]]);
   panel("Publishing","One moment...",[["Cancel",back]]);const id=panelId,done=(t,x)=>{if(id===panelId)panel(t,x,[["OK",back]])};
   if(SUPA){
-    const name=level.name.trim().slice(0,24)||"My hole",mark=name+"|"+sig(level);
+    const name=level.name.trim().slice(0,24)||"My hole",mark=name+"|"+proof(level);
     if(prof.sent?.[level.id]===mark)return done("Already published","This version of the level is already online.");
     try{
       const data=JSON.stringify({...level,name,id:undefined,beaten:undefined});
-      if(session)await api("/rest/v1/levels",{method:"POST",token:await token(),prefer:"return=minimal",body:{name,author:session.username,data,owner:session.uid}});
-      else await supa("",{name,author:prof.name.trim().slice(0,16)||"Player",data});
+      await api("/rest/v1/levels",{method:"POST",token:await token(),prefer:"return=minimal",body:{name,author:session.username,data,owner:session.uid}});
       (prof.sent??={})[level.id]=mark;saveProf();
       done("Published","Anyone with this game file can now play it under Online levels.");
     }catch(e){done("Didn't publish","Couldn't reach online levels. Check your internet and try again.")}
