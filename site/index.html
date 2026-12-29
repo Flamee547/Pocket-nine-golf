@@ -211,6 +211,9 @@ body.still #skwrap *{animation:none!important}
 #shop #sdots button[aria-pressed="true"]{background:#fff}
 @media (max-height:520px){#ssign{padding-top:calc(env(safe-area-inset-top,0px) + 8px)}#ssign span{font-size:22px;padding-block:2px}#skeeper{height:36px}#sdots{margin-top:8px}#kit #kshop{font-size:18px;padding-block:3px}}
 #coins{align-self:flex-end;margin:0 max(16px,env(safe-area-inset-right,0px)) -6px 0;background:#10245c;border:3px solid #fff;border-radius:30px;padding:3px 14px;font-weight:700;font-size:17px;color:#ffe14d;font-variant-numeric:tabular-nums}
+#lobby>#ver{position:absolute;z-index:2;left:max(12px,env(safe-area-inset-left,0px));top:calc(env(safe-area-inset-top,0px) + 8px);margin:0;background:#10245c;border:2px solid #fff;border-radius:30px;padding:3px 11px;font-size:13px;font-weight:700;color:#fff;cursor:pointer;min-height:0}
+#news{text-align:left;max-height:38vh;overflow:auto;width:100%}
+#news h3{margin:8px 0 2px;font-size:15px}#news ul{margin:0;padding-left:20px}
 @media (max-height:520px){#coins{position:absolute!important;right:0;top:8px}}
 #panel select{width:100%;margin-bottom:10px}
 #panel input{width:100%;box-sizing:border-box;margin-bottom:10px}
@@ -283,6 +286,7 @@ body:not(.still) #over:not([hidden]) #panel{animation:popin .25s cubic-bezier(.3
 <div id="lobby" hidden>
 <div class="cloud" style="top:24%" aria-hidden="true"></div><div class="cloud" style="top:52%;animation-delay:-21s" aria-hidden="true"></div>
 <div id="coins"></div>
+<button type="button" id="ver"></button>
 <h1 id="title"><span>POCKET</span> <span>NINE</span></h1>
 <nav id="main" aria-label="Main"></nav>
 <div id="side"></div>
@@ -579,6 +583,17 @@ function lobby(){
   $("side").replaceChildren(orb(prof.name,"user","#12a5a0","64px",profile));
   $("dock").replaceChildren(orb("Trophies","cup","#1d6fe0","58px",trophies),orb("Settings","gear","#1d6fe0","58px",settings),orb("Stats","bars","#1d6fe0","58px",stats));
 }
+/* newest first: add an entry here with every update, the top one is the version shown on the menu */
+const VERSIONS=[
+  ["1.1","Dec 29",["Version number on the main menu, with these update notes"]],
+  ["1.0","Dec 28",["New levels ask for a name","A Published levels screen where you can delete yours","To publish, finish your own level in par or under","Accounts, and signing in to publish (website version)"]]
+];
+function whatsNew(){
+  const box=document.createElement("div");box.id="news";
+  for(const [v,day,items] of VERSIONS){const h=document.createElement("h3"),u=document.createElement("ul");h.textContent=`v${v} · ${day}`;for(const x of items){const li=document.createElement("li");li.textContent=x;u.append(li)}box.append(h,u)}
+  panel("Updates",`You're playing version ${VERSIONS[0][0]}.`,[box,["Close",close]]);
+}
+$("ver").textContent="v"+VERSIONS[0][0];$("ver").setAttribute("aria-label",`Version ${VERSIONS[0][0]}, see updates`);$("ver").onclick=whatsNew;
 function menu(){
   testing=false;course=HOLES;st.hole=0;done=true;moving=false;aim=null;ball={x:200,y:510,vx:0,vy:0};show("menu");$("info").textContent="";lobby();enter();
 }
