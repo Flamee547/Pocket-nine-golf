@@ -803,24 +803,27 @@ async function publish(level,back){
     done("Published","People who can open this game can now play it under Online levels.");
   }catch(e){done("Didn't publish",e.code==="invalid_argument"||e.code==="not_granted"?"You can play online levels, but your access doesn't allow publishing.":"Couldn't reach online levels. Try again in a moment.")}
 }
-async function online(){
-  const screen={title:"Online levels"},foot=[["Refresh",online]];
+async function online(mine){
+  const own=mine===true,again=()=>online(own);
+  const screen={title:own?"Published levels":"Online levels"},foot=[["Refresh",again],...(own?[["My levels",myLevels]]:[])];
+  const none=own?"You haven't published any levels yet.":"No levels online yet. Publish one from My levels.";
+  if(own&&SUPA&&!session)return openList({...screen,empty:"Sign in to see and delete the levels you've published.",foot:[["Sign in",()=>account(false)],["My levels",myLevels]]});
   openList({...screen,empty:"Loading...",foot});
   const id=shows,here=()=>id===shows&&mode==="browse";
-  const fail=x=>{if(here())openList({...screen,empty:x,foot:[["Try again",online]]})};
+  const fail=x=>{if(here())openList({...screen,empty:x,foot:[["Try again",again],...(own?[["My levels",myLevels]]:[])]})};
   const play=level=>[["Play",()=>playCourse([copy(level)])],["Get it",b=>{levels.push(copy(level));store("golfLevels",levels);b.textContent="Saved";b.disabled=true}]];
   if(SUPA){
     try{
       const q=c=>"?select="+c+"&order=created_at.desc&limit=100";
-      const found=await supa(q("id,name,author,data,owner")).catch(()=>supa(q("name,author,data"))); /* the second form is for a database without accounts yet */
+      const found=await (own?supa(q("id,name,author,data,owner")+"&owner=eq."+session.uid):supa(q("id,name,author,data,owner")).catch(()=>supa(q("name,author,data")))); /* the second form is for a database without accounts yet */
       if(!here())return;
       const all=[];
       for(const x of found)try{all.push({id:+x.id,owner:x.owner,author:String(x.author).slice(0,16),level:clean(JSON.parse(x.data))})}catch(e){}
-      openList({...screen,empty:"No levels online yet. Publish one from My levels.",foot,entries:all.map(e=>()=>{
+      openList({...screen,empty:none,foot,entries:all.map(e=>()=>{
         const actions=play(e.level);
-        if(session&&e.owner===session.uid)actions.push(["Remove",async b=>{
+        if(session&&e.owner===session.uid)actions.push(["Delete",async b=>{
           if(b.textContent!=="Sure?"){b.textContent="Sure?";return}
-          try{await api("/rest/v1/levels?id=eq."+e.id,{method:"DELETE",token:await token()});delete prof.sent;saveProf();if(b.isConnected)online()}catch(err){b.textContent="Failed"}
+          try{const gone=await api("/rest/v1/levels?id=eq."+e.id,{method:"DELETE",token:await token(),prefer:"return=representation"});if(!gone?.length)throw new Error("not deleted");delete prof.sent;saveProf();if(b.isConnected)again()}catch(err){b.textContent="Failed"}
         }]);
         return row(e.level,e.owner?e.author+" \u2713":e.author,actions);
       })});
@@ -832,13 +835,13 @@ async function online(){
     const [uid,mod,snap]=await Promise.all([c.user.id(),c.user.canEdit(),soon(c.db.collection("levels").get())]);
     if(!here())return;
     const all=[];
-    for(const d of snap.docs)for(const x of items(d))try{all.push({owner:d.id,key:String(x.key),author:String(x.author).slice(0,16),at:+x.at||0,level:clean(JSON.parse(x.data))})}catch(e){}
+    for(const d of snap.docs)if(!own||d.id===uid)for(const x of items(d))try{all.push({owner:d.id,key:String(x.key),author:String(x.author).slice(0,16),at:+x.at||0,level:clean(JSON.parse(x.data))})}catch(e){}
     all.sort((a,b)=>b.at-a.at);
-    openList({...screen,empty:"No levels online yet. Publish one from My levels.",foot,entries:all.map(e=>()=>{
+    openList({...screen,empty:none,foot,entries:all.map(e=>()=>{
       const actions=[["Play",()=>playCourse([copy(e.level)])],["Get it",b=>{levels.push(copy(e.level));store("golfLevels",levels);b.textContent="Saved";b.disabled=true}]];
-      if(e.owner===uid||mod)actions.push(["Remove",async b=>{
+      if(e.owner===uid||mod)actions.push(["Delete",async b=>{
         if(b.textContent!=="Sure?"){b.textContent="Sure?";return}
-        try{const ref=c.db.doc("levels/"+e.owner);await soon(ref.set({items:items(await soon(ref.get())).filter(x=>String(x.key)!==e.key)}));if(b.isConnected)online()}catch(err){b.textContent="Failed"}
+        try{const ref=c.db.doc("levels/"+e.owner);await soon(ref.set({items:items(await soon(ref.get())).filter(x=>String(x.key)!==e.key)}));if(b.isConnected)again()}catch(err){b.textContent="Failed"}
       }]);
       return row(e.level,e.author,actions);
     })});
@@ -1142,7 +1145,7 @@ $("bprev").onclick=()=>{list.page--;renderList()};
 $("bnext").onclick=()=>{list.page++;renderList()};
 function myLevels(){
   openList({title:"My levels",empty:"Nothing saved yet. Tap New to build a hole.",
-    foot:[["New",startCreate],["Load code",loadCode]],
+    foot:[["New",startCreate],["Load code",loadCode],...(ONLINE?[["Published",()=>online(true)]]:[])],
     entries:[...levels].reverse().map(l=>()=>row(l,prof.name,[["Play",()=>playCourse([copy(l)])],["Edit",()=>edit(copy(l))],...(ONLINE?[["Publish",()=>publish(l,myLevels)]]:[]),["Delete",b=>{
       if(b.textContent!=="Sure?"){b.textContent="Sure?";return}
       levels=levels.filter(x=>x!==l);store("golfLevels",levels);myLevels()}]]))});
