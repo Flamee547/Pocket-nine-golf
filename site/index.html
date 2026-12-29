@@ -902,7 +902,8 @@ async function signIn(username,password,create){
   if(!a.access_token)throw new Error("The game's owner still needs to turn off Confirm email in Supabase.");
   const sync=read("golfSync");
   keep(a,create?username:a.user.user_metadata?.username||username);
-  const row=await pullSave(),mine=sync?.user===session.uid&&sync.dirty;
+  let row;try{row=await pullSave()}catch(e){session=null;write("golfAuth",null);throw e}
+  const mine=sync?.user===session.uid&&sync.dirty;
   if(!sync?.user)write("golfGuest",create?null:snapshot()); /* a new account takes this device's progress with it */
   if(row&&!mine)return adopt(row);
   prof.name=session.username;write("golfSync",{user:session.uid,rev:row?.updated_at,dirty:true});saveProf();
@@ -1476,7 +1477,9 @@ window.claude?.hot?.snapshot?.(()=>({st,mode,draft,round:roundKey(course),course
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 /* pick up a saved sign-in */
 if(SUPA){
-  session=read("golfAuth");refresh();
+  session=read("golfAuth");
+  if(session&&read("golfSync")?.user!==session.uid){session=null;write("golfAuth",null)} /* a sign-in that never finished */
+  refresh();
   document.addEventListener("visibilitychange",()=>{if(document.hidden){if(session&&read("golfSync")?.dirty)push()}else refresh()});
   addEventListener("online",refresh);
   let note="";try{note=sessionStorage.getItem("golfNote");sessionStorage.removeItem("golfNote")}catch(e){}
