@@ -750,9 +750,16 @@ function createMenu(){
     const b=btn("",fn);b.className="tile";b.innerHTML=`<svg viewBox="0 0 40 40" aria-hidden="true">${ART[art]}</svg>`;b.append(label);return b}));
 }
 $("back").onclick=menu;
+/* every new level gets a name before the editor opens */
+function newLevel(make,back){
+  const i=document.createElement("input");i.maxLength=24;i.placeholder="Level name";i.setAttribute("aria-label","Level name");
+  const go=()=>{const name=i.value.trim();if(!name){$("op").textContent="Type a name first.";i.focus();return}make({...blank(),name})};
+  i.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();go()}};
+  panel("Name your level","You can change it later in Level settings.",[i,["Create",go],["Cancel",back]]);i.focus();
+}
 function startCreate(){
-  if(!draft)return edit(blank());
-  panel("Create","You have a hole in the editor.",[["Continue editing",()=>edit()],["Start a new one",()=>edit(blank())],["Back",close]]);
+  if(!draft)return newLevel(edit,close);
+  panel("Create","You have a hole in the editor.",[["Continue editing",()=>edit()],["Start a new one",()=>newLevel(edit,startCreate)],["Back",close]]);
 }
 function pickHole(){
   const w=document.createElement("div");w.className="holes";
@@ -1035,7 +1042,7 @@ function settings_(){
   panel("Level settings","Name, par, size, song and ground color."+(prof.music?"":" Music is off, so turn it on in Settings to hear songs."),[i,p,z,m,w,["Done",()=>$("over").hidden=true]]);
 }
 function pauseMenu(){
-  panel("Paused",draft.name,[["Keep editing",()=>$("over").hidden=true],["Save",save],["Share",share],["New level",()=>{snap();draft=blank();sel=grab=null;$("over").hidden=true;toolbar()}],["Exit to menu",confirmMenu]]);
+  panel("Paused",draft.name,[["Keep editing",()=>$("over").hidden=true],["Save",save],["Share",share],["New level",()=>newLevel(l=>{snap();draft=l;sel=grab=null;$("over").hidden=true;toolbar()},pauseMenu)],["Exit to menu",confirmMenu]]);
 }
 function toolbar(){
   const top=(icon,label,fn,off)=>{const b=btn("",fn);b.innerHTML=`<svg viewBox="0 0 40 40" aria-hidden="true">${EICON[icon]}</svg>`;b.setAttribute("aria-label",label);b.title=label;b.disabled=!!off;return b};
