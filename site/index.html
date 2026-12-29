@@ -844,7 +844,7 @@ async function online(){
 }
 /* accounts (downloadable file and website only): a username and password, with progress kept in Supabase.
    golfAuth is the sign-in, golfSync says which account the local progress belongs to, golfGuest holds the signed-out progress */
-const SYNC=["golfProfile","golfBest","golfLevels"],MAILDOM="@players.pocket-nine.pages.dev";
+const SYNC=["golfProfile","golfBest","golfLevels"],MAILDOM="@pocket-nine-golf.a2flamee547.workers.dev";
 var session,frozen,edits,pushTimer,pushing;
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const write=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
