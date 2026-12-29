@@ -49,6 +49,10 @@ body.editing::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:
 #tray svg,#tray canvas{width:32px;height:32px;box-shadow:none;border-radius:0;cursor:pointer}
 .grounds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 #panel .grounds button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px 0;font-size:11px}
+.paints{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;width:100%}
+.paints span{grid-column:1/-1;font-size:12px;font-weight:700;text-align:left}
+#panel .paints button{width:100%;aspect-ratio:1;min-width:0;min-height:0;padding:0;border-radius:50%;border:2px solid #10245c}
+#panel .paints button[aria-pressed="true"]{box-shadow:0 0 0 3px var(--flag)}
 .grounds i{width:40px;height:30px;border-radius:6px;border:2px solid #10245c}
 #panel .grounds button[aria-pressed="true"]{box-shadow:0 0 0 3px var(--flag)}
 #tabs{grid-column:1/-1;display:flex;gap:6px}
@@ -406,6 +410,9 @@ function step(b,h,t){
 <script>
 const $=id=>document.getElementById(id),cv=$("c"),g=cv.getContext("2d");
 /* name, two checker colors, green around the cup */
+/* wall colors: name, outline, face, shine, joint cap. Bumper colors: name, face, outline. The first of each is the original look */
+const WALL_COLORS=[["Wood","#2a1708","#b06f37","#f0bd7c","#e0a866"],["Stone","#1e232b","#7d8796","#c9d1dc","#aab3c0"],["White","#3a4358","#e8ecf2","#ffffff","#ffffff"],["Black","#000000","#343a46","#6d7688","#525a69"],["Red","#3d0a08","#d63a32","#ff9a8c","#f26a5e"],["Blue","#08234a","#2f7ad9","#9cc9ff","#5d9cf0"],["Purple","#241046","#8a4fd6","#d0aaff","#a975ea"],["Gold","#4a3000","#e0a81c","#ffe58a","#f5c542"]];
+const BUMPER_COLORS=[["Red","#e53935","#3d0a08"],["Orange","#fb8c00","#4a2600"],["Yellow","#f2c200","#4a3800"],["Green","#2eaf4a","#0b3a17"],["Blue","#1e88e5","#072a52"],["Purple","#8e44d9","#2a0d4a"],["Pink","#ec4899","#4a0c2c"],["Black","#3a404c","#05070a"]];
 const GROUNDS=[["Grass","#43a047","#4fb453","#7ed07a"],["Forest","#24603a","#2b6e43","#4c9a66"],["Desert","#d9a95b","#e5b96b","#f3d699"],["Snow","#dbe9f4","#eef6fc","#ffffff"],
 ["Night","#1d2b53","#253566","#4a5f9e"],["Candy","#f48fc0","#fba6d0","#ffd0e8"],["Lava","#5a2320","#6b2c27","#a3463b"],["Ocean","#1b8c8f","#22a0a3","#62cfd0"]];
 const BLOCKS=["block","brick","rubber"],DECOR=["tree","bush","flowers","rock","mushroom","cactus","snowman","lamp"];
@@ -585,6 +592,7 @@ function lobby(){
 }
 /* newest first: add an entry here with every update, the top one is the version shown on the menu */
 const VERSIONS=[
+  ["1.2","Dec 29",["Pick the color of walls and bumpers in Level settings"]],
   ["1.1","Dec 29",["Version number on the main menu, with these update notes"]],
   ["1.0","Dec 28",["New levels ask for a name","A Published levels screen where you can delete yours","To publish, finish your own level in par or under","Accounts, and signing in to publish (website version)"]]
 ];
@@ -805,7 +813,7 @@ async function publish(level,back){
   if(!beaten(level))return panel("Beat it first",`Finish your own course in par ${level.par} or under before you can publish it.`,[["Play it now",()=>{edit(level===draft?draft:copy(level));test()}],["Back",back]]);
   panel("Publishing","One moment...",[["Cancel",back]]);const id=panelId,done=(t,x)=>{if(id===panelId)panel(t,x,[["OK",back]])};
   if(SUPA){
-    const name=level.name.trim().slice(0,24)||"My hole",mark=name+"|"+proof(level);
+    const name=level.name.trim().slice(0,24)||"My hole",mark=name+"|"+proof(level)+(level.wallColor||level.bumperColor?`|${level.wallColor||0},${level.bumperColor||0}`:"");
     if(prof.sent?.[level.id]===mark)return done("Already published","This version of the level is already online.");
     try{
       const data=JSON.stringify({...level,name,id:undefined,beaten:undefined});
@@ -978,7 +986,7 @@ const TOOLS={resize:"Resize",wall:"Wall",sand:"Sand",water:"Water",slope:"Slope"
 const HINTS={lava:"Drag a pool of lava. It costs a stroke, like water.",block:"Drag out a solid stone block.",brick:"Drag out a solid brick block.",rubber:"Drag out a bouncy rubber block.",ice:"Drag a patch of slippery ice.",
 ...Object.fromEntries(DECOR.map(k=>[k,"Tap to place. Decorations don't block the ball."])),resize:"Tap an object. Drag dots to resize.",wall:"Drag to draw a wall.",sand:"Drag a box of sand.",water:"Drag a box of water.",slope:"Drag a slope. Tap Slope again to turn it.",bumper:"Tap to place a bumper.",gate:"Tap to place a moving gate.",tee:"Tap to move the tee.",cup:"Tap to move the cup.",erase:"Tap an object to remove it."};
 const DIRS=[["→",150,0],["↓",0,150],["←",-150,0],["↑",0,-150]];
-const blank=()=>({id:Date.now(),name:"My hole",par:3,tee:[200,510],cup:[200,110],walls:[],sand:[],water:[],slopes:[],bumpers:[],movers:[],ground:0,size:0,lava:[],blocks:[],ice:[],decor:[]});
+const blank=()=>({id:Date.now(),name:"My hole",par:3,tee:[200,510],cup:[200,110],walls:[],sand:[],water:[],slopes:[],bumpers:[],movers:[],ground:0,wallColor:0,bumperColor:0,size:0,lava:[],blocks:[],ice:[],decor:[]});
 let future=[],gridOn=true;
 const snap=()=>{history.push(JSON.stringify(draft));if(history.length>100)history.shift();future=[]};
 function travel(from,to){const p=from.pop();if(!p)return;to.push(JSON.stringify(draft));draft=JSON.parse(p);sel=grab=null;toolbar()}
@@ -1054,7 +1062,14 @@ function settings_(){
   const m=document.createElement("select");m.setAttribute("aria-label","Song");
   for(const [k,tune] of Object.entries(TUNES))m.add(new Option(`Song: ${tune.name} (${tune.mood})`,k));m.add(new Option("Song: none","none"));
   m.value=draft.song||"course";m.onchange=()=>{snap();draft.song=m.value;wake();playMusic()};
-  panel("Level settings","Name, par, size, song and ground color."+(prof.music?"":" Music is off, so turn it on in Settings to hear songs."),[i,p,z,m,w,["Done",()=>$("over").hidden=true]]);
+  const swatches=(label,key,colors,face)=>{
+    const d=document.createElement("div");d.className="paints";d.setAttribute("role","group");d.setAttribute("aria-label",label+" color");
+    const t=document.createElement("span");t.textContent=label;d.append(t);
+    colors.forEach((c,k)=>{const b=btn("",()=>{if((draft[key]||0)===k)return;snap();draft[key]=k;for(const x of d.querySelectorAll("button"))x.setAttribute("aria-pressed",x===b)});
+      b.style.background=c[face];b.title=c[0];b.setAttribute("aria-label",`${c[0]} ${label.toLowerCase()}`);b.setAttribute("aria-pressed",(draft[key]||0)===k);d.append(b)});
+    return d;
+  };
+  panel("Level settings","Name, par, size, song and colors."+(prof.music?"":" Music is off, so turn it on in Settings to hear songs."),[i,p,z,m,w,swatches("Walls","wallColor",WALL_COLORS,2),swatches("Bumpers","bumperColor",BUMPER_COLORS,1),["Done",()=>$("over").hidden=true]]);
 }
 function pauseMenu(){
   panel("Paused",draft.name,[["Keep editing",()=>$("over").hidden=true],["Save",save],["Share",share],["New level",()=>newLevel(l=>{snap();draft=l;sel=grab=null;$("over").hidden=true;toolbar()},pauseMenu)],["Exit to menu",confirmMenu]]);
@@ -1123,7 +1138,7 @@ function clean(o){
   const pt=a=>{if(!Array.isArray(a)||a.length!==2)throw 0;return[n(a[0],19,lw-19),n(a[1],19,lh-19)]};
   if(!Array.isArray(o.movers)||o.movers.length>20)throw 0;
   return{id:Date.now()+Math.random(),name:String(o.name).slice(0,24),par:Math.round(n(o.par,1,9)),tee:pt(o.tee),cup:pt(o.cup),
-    ground:GROUNDS[o.ground]?o.ground:0,song:o.song==="none"||Object.hasOwn(TUNES,o.song)?o.song:"course",size,lava:list(o.lava||[],4),blocks:list(o.blocks||[],5),ice:list(o.ice||[],4),decor:list(o.decor||[],4),walls:list(o.walls,4),sand:list(o.sand,4),water:list(o.water,4),slopes:list(o.slopes,6),bumpers:list(o.bumpers,3),
+    ground:GROUNDS[o.ground]?o.ground:0,wallColor:WALL_COLORS[o.wallColor]?o.wallColor:0,bumperColor:BUMPER_COLORS[o.bumperColor]?o.bumperColor:0,song:o.song==="none"||Object.hasOwn(TUNES,o.song)?o.song:"course",size,lava:list(o.lava||[],4),blocks:list(o.blocks||[],5),ice:list(o.ice||[],4),decor:list(o.decor||[],4),walls:list(o.walls,4),sand:list(o.sand,4),water:list(o.water,4),slopes:list(o.slopes,6),bumpers:list(o.bumpers,3),
     movers:o.movers.map(m=>({x:n(m.x,0,lw),y:n(m.y,0,lh),w:n(m.w,10,200),amp:n(m.amp,0,150),speed:n(m.speed,0,5),v:m.v===true}))};
 }
 const PAGE=10;
@@ -1437,10 +1452,11 @@ function draw(){
   for(const d of [-16,16])circle(h.tee[0]+d,h.tee[1],3.5,"#ffd23f","#3a2a00",1.5);
   const [cx,cy]=h.cup;circle(cx,cy,CUP+8,(GROUNDS[h.ground]||GROUNDS[0])[3],"#14451f",2);circle(cx,cy,CUP+2.5,"#fff","#14451f",1.5);circle(cx,cy,CUP-.5,"#08110a");
   /* walls: shadow, black outline, wood, highlight; drawn as layers so joints merge */
-  for(const [w,c,dx,dy] of [[15,"#00000055",4,6],[15,"#2a1708",0,0],[9,"#b06f37",0,0],[3,"#f0bd7c",-1,-1.5]]){g.lineWidth=w;g.strokeStyle=c;g.beginPath();for(const s of segments(h,mode==="edit"?0:t)){g.moveTo(s[0]+dx,s[1]+dy);g.lineTo(s[2]+dx,s[3]+dy)}g.stroke()}
-  for(const s of segments(h,mode==="edit"?0:t).slice(4))for(const [x,y] of [[s[0],s[1]],[s[2],s[3]]])circle(x,y,4,"#e0a866","#2a1708",2);
+  const [,edge,face,shine,cap]=WALL_COLORS[h.wallColor]||WALL_COLORS[0],[,bump,rim]=BUMPER_COLORS[h.bumperColor]||BUMPER_COLORS[0];
+  for(const [w,c,dx,dy] of [[15,"#00000055",4,6],[15,edge,0,0],[9,face,0,0],[3,shine,-1,-1.5]]){g.lineWidth=w;g.strokeStyle=c;g.beginPath();for(const s of segments(h,mode==="edit"?0:t)){g.moveTo(s[0]+dx,s[1]+dy);g.lineTo(s[2]+dx,s[3]+dy)}g.stroke()}
+  for(const s of segments(h,mode==="edit"?0:t).slice(4))for(const [x,y] of [[s[0],s[1]],[s[2],s[3]]])circle(x,y,4,cap,edge,2);
   for(const r of h.blocks||[])paintBlock(g,r);
-  for(const b of h.bumpers||[]){const [x,y]=b,hit=Math.max(0,1-(t-(bumped.get(b)??-9))/.3),r=b[2]*(1+(calm?0:Math.sin(hit*9)*hit*.25));circle(x+4,y+6,r,"#00000055");circle(x,y,r,"#e53935","#3d0a08",3);circle(x,y,r*.64,"#fff","#3d0a08",1.5);circle(x,y,r*.34,"#e53935","#3d0a08",1.5);circle(x-r*.45,y-r*.55,r*.14,"#ffffffcc");if(hit){g.globalAlpha=hit;circle(x,y,r,"#ffe96b");g.globalAlpha=1}}
+  for(const b of h.bumpers||[]){const [x,y]=b,hit=Math.max(0,1-(t-(bumped.get(b)??-9))/.3),r=b[2]*(1+(calm?0:Math.sin(hit*9)*hit*.25));circle(x+4,y+6,r,"#00000055");circle(x,y,r,bump,rim,3);circle(x,y,r*.64,"#fff",rim,1.5);circle(x,y,r*.34,bump,rim,1.5);circle(x-r*.45,y-r*.55,r*.14,"#ffffffcc");if(hit){g.globalAlpha=hit;circle(x,y,r,"#ffe96b");g.globalAlpha=1}}
   if(mode==="edit")for(const m of h.movers){
     g.save();g.translate(m.x,m.y);if(m.v)g.rotate(Math.PI/2);const e=m.w/2+16;
     for(const d of [-1,1]){g.beginPath();g.moveTo(d*e,-8);g.lineTo(d*(e+10),0);g.lineTo(d*e,8);g.strokeStyle="#10245c";g.lineWidth=6;g.stroke();g.strokeStyle="#fff";g.lineWidth=2.5;g.stroke()}g.restore()}
