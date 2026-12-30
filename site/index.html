@@ -118,6 +118,34 @@ input,select,textarea{font:14px Inter,system-ui,sans-serif;background:var(--card
 #bfoot button{background:#fff;color:#10245c;border:3px solid #10245c;border-radius:12px;padding:8px 16px}
 @media (max-width:520px){#browse{grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto}#board{grid-area:2/1/3/4}#bprev,#bnext{grid-area:3/1;align-self:center}#bnext{grid-area:3/3}#bfoot{grid-area:3/2;align-items:center;flex-wrap:wrap}}
 #browse[hidden]{display:none}
+#lvl{position:fixed;inset:0;z-index:3;overflow:auto;display:grid;grid-template-columns:minmax(0,640px) auto;grid-template-rows:auto auto auto auto 1fr;justify-content:center;align-content:safe center;column-gap:18px;row-gap:14px;color:#fff;text-align:center;font-family:Fredoka,system-ui,sans-serif;font-weight:700;background:linear-gradient(#0b66f5,#08357f);padding:calc(env(safe-area-inset-top,0px) + 14px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 14px) max(16px,env(safe-area-inset-left,0px))}
+#lvl[hidden]{display:none}
+#lvl::before,#lvl::after{content:"";position:fixed;bottom:-70px;width:170px;height:130px;border-radius:50%;background:#3fae3f;border:4px solid #10245c;z-index:-1;pointer-events:none}
+#lvl::before{left:-60px}#lvl::after{right:-60px}
+#lvl button{font-family:inherit;font-weight:700;cursor:pointer}
+#lback{position:absolute;left:max(12px,env(safe-area-inset-left,0px));top:calc(env(safe-area-inset-top,0px) + 12px);width:48px;height:44px;padding:0;background:#6fd32a;border:3px solid #fff;box-shadow:0 0 0 3px #10245c;border-radius:12px;color:#fff;font-size:22px}
+.ltitle{grid-column:1/-1;padding:0 58px}
+.ltitle h2{margin:0;font-size:clamp(26px,7vw,40px);line-height:1.1;overflow-wrap:anywhere;text-shadow:0 3px 0 #10245c,0 0 5px #10245c}
+.ltitle p{margin:4px 0 0;font-size:clamp(17px,4.5vw,24px);color:#ffd23f;text-shadow:0 2px 0 #10245c}
+#lmid{grid-column:1;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px}
+#ldiff .badge{margin:0 auto;width:auto;font-size:17px}
+#ldiff .badge i{width:66px;height:66px}#ldiff .badge svg{width:44px;height:44px}
+#lvl #lplay{width:clamp(96px,28vw,140px);aspect-ratio:1;border-radius:50%;padding:0;border:6px solid #fff;box-shadow:0 0 0 4px #10245c,0 7px 0 4px #0005;background:linear-gradient(#a6ee45 50%,#5cc51f 50%);display:grid;place-items:center}
+#lplay svg{width:54%;height:54%;margin-left:8%;fill:#ffd23f;stroke:#10245c;stroke-width:3;stroke-linejoin:round}
+#lstats{margin:0;text-align:left;justify-self:center;text-shadow:0 2px 0 #10245c}
+#lstats dt{font-size:12px;color:#bfe3ff}#lstats dd{margin:0 0 6px;font-size:19px;font-variant-numeric:tabular-nums}
+#lbest{grid-column:1;margin:0;font-size:20px;color:#ffd23f;text-shadow:0 2px 0 #10245c}
+#lsong{grid-column:1;text-align:left;background:#9a5634;border:4px solid #fff;box-shadow:0 0 0 3px #10245c,inset 0 0 0 3px #5e2f17;border-radius:14px;padding:12px 16px;text-shadow:0 2px 0 #3d1c0b}
+#lsong strong{display:block;font-size:26px}#lsong em{display:block;font-style:normal;color:#ffd23f}#lsong span{display:block;font-size:13px;margin-top:6px}
+#lacts{grid-column:2;grid-row:2/5;display:flex;flex-direction:column;justify-content:center;gap:12px}
+#lvl #lacts button{width:74px;height:74px;border-radius:50%;padding:2px;font-size:14px;color:#fff;border:4px solid #fff;box-shadow:0 0 0 3px #10245c;background:linear-gradient(#8fe03a 50%,#4fb01c 50%);text-shadow:0 2px 0 #10245c}
+#lvl #lacts button.del{background:linear-gradient(#ff7a5c 50%,#e0432a 50%)}
+#lvl #lacts button:disabled{opacity:.6;cursor:default}
+@media (max-width:560px){#lvl{grid-template-columns:minmax(0,1fr)}#lacts{grid-column:1;grid-row:auto;flex-direction:row;flex-wrap:wrap}#lmid{gap:6px}}
+@media (max-height:520px){#lvl{row-gap:7px}.ltitle h2{font-size:26px}#lvl #lplay{width:96px}#lsong{padding:6px 14px}#lsong strong{font-size:20px}#lsong span{margin-top:0}#lstats dd{margin:0;font-size:16px}#lvl #lacts{gap:8px}#lvl #lacts button{width:62px;height:62px}}
+.lv{width:100%;border:0;border-bottom:2px solid #10245c;text-align:left;color:#fff;cursor:pointer;font:inherit}
+.lv .view{margin-left:auto;background:#ffd23f;color:#062a4d;border:2px solid #10245c;border-radius:10px;padding:8px 14px;font-weight:700}
+#browse .lv{font-weight:400}
 #over{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:#0006;padding:16px}
 #lobby{position:fixed;inset:0;z-index:3;overflow:auto;display:flex;flex-direction:column;justify-content:space-between;gap:14px;color:#fff;font-family:Fredoka,system-ui,sans-serif;background:linear-gradient(#1565d8,#35b6f2 62%,#8fe3ff);padding-top:calc(env(safe-area-inset-top,0px) + 14px);padding-bottom:0}
 #lobby>*{position:relative}
@@ -335,6 +363,14 @@ body:not(.still) #over:not([hidden]) #panel{animation:popin .25s cubic-bezier(.3
 <button type="button" class="nav" id="bnext" aria-label="Next page">&#8250;</button>
 <div id="bfoot"></div>
 </div>
+<div id="lvl" hidden>
+<button type="button" id="lback" aria-label="Back to the list">&#9664;</button>
+<div class="ltitle"><h2 id="lname"></h2><p id="lby"></p></div>
+<div id="lmid"><div id="ldiff"></div><button type="button" id="lplay" aria-label="Play"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M11 5l28 17-28 17z"/></svg></button><dl id="lstats"></dl></div>
+<p id="lbest"></p>
+<div id="lsong"><div><strong id="lsname"></strong><em id="lsmood"></em><span id="lsize"></span></div></div>
+<div id="lacts"></div>
+</div>
 <div id="over" hidden><div id="panel"><h2 id="ot"></h2><p id="op"></p><div id="btns"></div></div></div>
 <div id="tools" hidden></div>
 <footer><span id="hint"></span><div class="row" id="acts"></div></footer>
@@ -495,7 +531,7 @@ let band=null,song="",beatAt=0,nextAt=0;
 function playMusic(){
   if(!ac||ac.state!=="running")return;
   if(!prof.music){band?.disconnect();band=null;song="";return}
-  const level=mode==="play"?course[st.hole]:mode==="edit"?draft:null,want=level?level.song||"course":"menu";
+  const level=mode==="play"?course[st.hole]:mode==="edit"?draft:mode==="level"?viewing?.level:null,want=level?level.song||"course":"menu";
   if(want!==song){ /* fade the old tune out and start the new one from the top */
     if(band){const old=band;old.gain.setTargetAtTime(0,ac.currentTime,.12);setTimeout(()=>old.disconnect(),700)}
     band=ac.createGain();band.connect(ac.destination);song=want;beatAt=0;nextAt=ac.currentTime+.15;
@@ -528,7 +564,7 @@ const copy=o=>JSON.parse(JSON.stringify(o));
 function btn(label,fn){const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=()=>fn(b);return b}
 let shows=0;
 /* moving between screens: going deeper slides in from the right, going back slides off to the right */
-const SCREENS={menu:"lobby",hub:"hub",kit:"kit",shop:"shop",browse:"browse"},DEPTH={menu:0,hub:1,kit:1,shop:2,browse:2,edit:3,play:3};
+const SCREENS={menu:"lobby",hub:"hub",kit:"kit",shop:"shop",browse:"browse",level:"lvl"},DEPTH={menu:0,hub:1,kit:1,shop:2,browse:2,level:2.5,edit:3,play:3};
 let switching=null;
 const motionOff=()=>calm||!document.body.animate;
 function switchScreens(from,to){
@@ -549,7 +585,7 @@ function switchScreens(from,to){
 function turn(id,dir){if(!motionOff()&&dir)$(id).animate([{transform:`translateX(${dir>0?40:-40}px)`,opacity:0},{transform:"none",opacity:1}],{duration:220,easing:"ease-out"})}
 function show(m){
   paused=false;switching?.();const from=mode;
-  $("lobby").hidden=m!=="menu";$("hub").hidden=m!=="hub";$("browse").hidden=m!=="browse";$("kit").hidden=m!=="kit";$("shop").hidden=m!=="shop";shows++;
+  $("lobby").hidden=m!=="menu";$("hub").hidden=m!=="hub";$("browse").hidden=m!=="browse";$("kit").hidden=m!=="kit";$("lvl").hidden=m!=="level";$("shop").hidden=m!=="shop";shows++;
   mode=m;if(from!==m)sfx("screen");switchScreens(from,m);fx=[];trail=[];pending=null;swing=null;const ed=m==="edit",play=m==="play";
   $("card").hidden=!play||course.length<2;$("etop").hidden=$("tools").hidden=!ed;document.body.classList.toggle("editing",ed);$("over").hidden=true;
   $("hint").textContent=play?"Drag back and release to putt. Keys: arrows, space.":"";
@@ -574,7 +610,7 @@ function panel(title,text,buttons){
   $("ot").textContent=title;$("op").textContent=text;
   $("btns").replaceChildren(...buttons.map(b=>Array.isArray(b)?btn(b[0],b[1]):b));$("over").hidden=false;
 }
-function playCourse(c,test=false){inMatch=false;course=c;testing=test;st.scores=[];load(0);cv.focus()}
+function playCourse(c,test=false){fromPage=null;inMatch=false;course=c;testing=test;st.scores=[];load(0);cv.focus()}
 /* multiplayer: everyone plays all 18 at their own pace and the fewest strokes wins. M is your seat in a lobby */
 let M=null,inMatch=false,mpTimer,mpBusy=false,mpAgain=false,mpLive=null;
 async function rpc(fn,args){
@@ -703,6 +739,7 @@ function lobby(){
 }
 /* newest first: add an entry here with every update, the top one is the version shown on the menu */
 const VERSIONS=[
+  ["1.4","Dec 29",["Tap a level in any list to open its own page, with its stats, song and your best score"]],
   ["1.3","Dec 29",["Multiplayer: make a lobby, invite friends with a code and play all 18 holes (website version)"]],
   ["1.2","Dec 29",["Pick the color of walls and bumpers in Level settings"]],
   ["1.1","Dec 29",["Version number on the main menu, with these update notes"]],
@@ -843,6 +880,7 @@ function finish(){
     }
     const no=roundKey(course)?HOLES.indexOf(h):h.practice-1;
     if(no>=0)prof.bests[no]=Math.min(n,prof.bests[no]??n);
+    if(!roundKey(course)&&!h.daily&&!h.practice){const k=bestKey(h);prof.levelBests={...prof.levelBests,[k]:Math.min(n,prof.levelBests?.[k]??n)}}
     prof.sunk++;if(n===1)prof.aces++;if(h.daily)prof.daily=h.daily;saveProf();
   }
   const later=(...a)=>pending={at:t+(calm?0:1.1),run:()=>panel(a[0],earned?`${a[1]} +${earned} coins.`:a[1],a[2])};
@@ -867,7 +905,7 @@ function finish(){
     }
     later(name,`Round over: ${tot} strokes (${rel(tot-par(course.length))}). Your best is ${bestOf(key)}.`,[["Play again",()=>playCourse(again)],["Menu",menu]]);
   }else if(h.daily||h.practice)later(name,h.daily?text+" Daily hole complete.":text,[["Play again",()=>playCourse(course)],["Menu",menu]]);
-  else later(name,text,[["Play again",()=>playCourse(course)],["My levels",()=>{menu();myLevels()}],["Menu",menu]]);
+  else{const v=fromPage;later(name,text,[["Play again",()=>{playCourse(course);fromPage=v}],v?["Back to level",()=>levelPage(v)]:["My levels",()=>{menu();myLevels()}],["Menu",menu]])}
 }
 const ONLINE=true;
 /* the downloadable file keeps online levels in the owner's Supabase table; on claude.ai this stays null and the page database is used */
@@ -958,7 +996,7 @@ async function online(mine){
   openList({...screen,empty:"Loading...",foot});
   const id=shows,here=()=>id===shows&&mode==="browse";
   const fail=x=>{if(here())openList({...screen,empty:x,foot:[["Try again",again],...(own?[["My levels",myLevels]]:[])]})};
-  const play=level=>[["Play",()=>playCourse([copy(level)])],["Get it",b=>{levels.push(copy(level));store("golfLevels",levels);b.textContent="Saved";b.disabled=true}]];
+  const play=level=>[["Play",()=>playCourse([copy(level)])],["Save",b=>{levels.push(copy(level));store("golfLevels",levels);b.textContent="Saved";b.disabled=true}]];
   if(SUPA){
     try{
       const q=c=>"?select="+c+"&order=created_at.desc&limit=100";
@@ -985,7 +1023,7 @@ async function online(mine){
     for(const d of snap.docs)if(!own||d.id===uid)for(const x of items(d))try{all.push({owner:d.id,key:String(x.key),author:String(x.author).slice(0,16),at:+x.at||0,level:clean(JSON.parse(x.data))})}catch(e){}
     all.sort((a,b)=>b.at-a.at);
     openList({...screen,empty:none,foot,entries:all.map(e=>()=>{
-      const actions=[["Play",()=>playCourse([copy(e.level)])],["Get it",b=>{levels.push(copy(e.level));store("golfLevels",levels);b.textContent="Saved";b.disabled=true}]];
+      const actions=[["Play",()=>playCourse([copy(e.level)])],["Save",b=>{levels.push(copy(e.level));store("golfLevels",levels);b.textContent="Saved";b.disabled=true}]];
       if(e.owner===uid||mod)actions.push(["Delete",async b=>{
         if(b.textContent!=="Sure?"){b.textContent="Sure?";return}
         try{const ref=c.db.doc("levels/"+e.owner);await soon(ref.set({items:items(await soon(ref.get())).filter(x=>String(x.key)!==e.key)}));if(b.isConnected)again()}catch(err){b.textContent="Failed"}
@@ -1266,16 +1304,33 @@ function badge(par){
   d.innerHTML=`<i style="background:${color}"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M14 34V6" stroke="#10245c" stroke-width="4" fill="none"/><path d="M16 7l18 7-18 8z" fill="#fff" stroke="#10245c" stroke-width="2"/><ellipse cx="17" cy="34" rx="10" ry="3" fill="#10245c"/></svg></i>`;
   d.append(word);return d;
 }
+/* a row in a list: tapping it opens the level's own page, where the actions are */
+let viewing=null,fromPage=null;
+const counts=level=>[level.water.length+level.sand.length+level.slopes.length+(level.ice?.length||0)+(level.lava?.length||0),level.walls.length+level.bumpers.length+level.movers.length+(level.blocks?.length||0)];
+const bestKey=level=>{let h=5381;for(const c of sig(level))h=(h*33^c.charCodeAt(0))>>>0;return h.toString(36)};
 function row(level,author,actions){
-  const r=document.createElement("div");r.className="lv";
-  const t=document.createElement("div");t.className="lvtext";
+  const r=btn("",()=>levelPage({level,author,actions}));r.className="lv";
+  const t=document.createElement("span");t.className="lvtext";
   const add=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;t.append(e)};
-  const hazards=level.water.length+level.sand.length+level.slopes.length+(level.ice?.length||0)+(level.lava?.length||0),extras=level.walls.length+level.bumpers.length+level.movers.length+(level.blocks?.length||0);
-  add("strong",level.name);add("em","By "+author);add("span",`${level.size?["","Large · ","Huge · "][level.size]:""}Par ${level.par} · ${hazards} ${hazards===1?"hazard":"hazards"} · ${extras} ${extras===1?"obstacle":"obstacles"}${ONLINE&&list.title==="My levels"?beaten(level)?" · Beaten ✓":" · Not beaten yet":""}`);
-  const a=document.createElement("div");a.className="acts";
-  a.append(...actions.map(([label,fn])=>{const b=btn(label,fn);if(label==="Play")b.className="go";return b}));
-  r.append(badge(level.par),t,a);return r;
+  const [hazards,extras]=counts(level);
+  add("strong",level.name);add("em","By "+author);add("span",`${level.size?["","Large · ","Huge · "][level.size]:""}Par ${level.par} · ${hazards} ${hazards===1?"hazard":"hazards"} · ${extras} ${extras===1?"obstacle":"obstacles"}${ONLINE&&list.title==="My levels"&&beaten(level)?" · beaten":""}`);
+  const view=document.createElement("span");view.className="view";view.textContent="View";
+  r.append(badge(level.par),t,view);return r;
 }
+function levelPage(v){
+  viewing=v;const {level,author,actions}=v,[hazards,extras]=counts(level);
+  show("level");$("info").textContent="";$("lname").textContent=level.name;$("lby").textContent="By "+author;
+  $("ldiff").replaceChildren(badge(level.par));
+  $("lstats").replaceChildren(...[["Par",level.par],["Size",["Standard","Large","Huge"][level.size||0]],["Hazards",hazards],["Obstacles",extras]].flatMap(([k,x])=>{const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=k;dd.textContent=x;return[dt,dd]}));
+  const best=prof.levelBests?.[bestKey(level)];
+  $("lbest").textContent=best==null?"No best score yet":`Your best: ${best} ${best===1?"stroke":"strokes"} (${rel(best-level.par)})`;
+  const tune=TUNES[level.song]||TUNES.course;
+  $("lsname").textContent=tune.name;$("lsmood").textContent=`Level song · ${tune.mood}`;
+  $("lsize").textContent=prof.music?"":"Music is off. Turn it on in Settings to hear it.";
+  $("lplay").onclick=()=>{playCourse([copy(level)]);fromPage=v};
+  $("lacts").replaceChildren(...actions.filter(([label])=>label!=="Play").map(([label,fn])=>{const b=btn(label,fn);if(label==="Delete")b.className="del";return b}));
+}
+$("lback").onclick=()=>{show("browse");renderList(true)};
 function renderList(keepScroll){
   const top=$("rows").scrollTop,n=list.entries.length,pages=Math.max(1,Math.ceil(n/PAGE));
   list.page=Math.max(0,Math.min(list.page,pages-1));
