@@ -59,6 +59,8 @@ body.editing::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:
 .board div span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .board .me{border-color:var(--flag);font-weight:700}
 .board p{margin:0;text-align:center}
+#watch{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 68px);z-index:4;display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100% - 32px);padding:6px 6px 6px 14px;border-radius:30px;background:#10245cee;color:#fff;font-size:13px;font-weight:700}
+#watch[hidden]{display:none}#watch span{min-width:0}#watch button{flex:none;border-radius:20px;padding:6px 12px;font:inherit;cursor:pointer;background:#fff;color:#10245c;border:0}
 .gate{display:flex;flex-direction:column;gap:8px;width:100%}.gate p{margin:0;font-weight:700}
 .grounds i{width:40px;height:30px;border-radius:6px;border:2px solid #10245c}
 #panel .grounds button[aria-pressed="true"]{box-shadow:0 0 0 3px var(--flag)}
@@ -381,6 +383,7 @@ body:not(.still) #over:not([hidden]) #panel{animation:popin .25s cubic-bezier(.3
 <div id="lsong"><div><strong id="lsname"></strong><em id="lsmood"></em><span id="lsize"></span></div></div>
 <div id="lacts"></div>
 </div>
+<div id="watch" hidden><span id="watchtext" role="status"></span><button type="button" id="watchshow">Show scores</button></div>
 <div id="over" hidden><div id="panel"><h2 id="ot"></h2><p id="op"></p><div id="btns"></div></div></div>
 <div id="tools" hidden></div>
 <footer><span id="hint"></span><div class="row" id="acts"></div></footer>
@@ -642,13 +645,13 @@ async function poll(){
   mpBusy=true;const mine=M;
   try{
     const state=await rpc("golf_sync",{...seat(),p_scores:M.scores});
-    if(M===mine){M.state=state;M.error="";saveMatch();mpLive?.draw()}
+    if(M===mine){M.state=state;M.error="";saveMatch();mpLive?.draw();if(hold!==mpLive)hold?.draw()}
   }catch(e){
     if(M===mine){if(lost(e)){const was=inMatch;dropMatch();if(was||mpLive?.el.isConnected)panel("Match over","That lobby has closed.",[["OK",menu]])}else{M.error=why(e);mpLive?.draw()}}
   }
   mpBusy=false;
   if(mpAgain){mpAgain=false;return poll()}
-  if(watching())mpTimer=setTimeout(poll,mpLive?.waiting?1500:inMatch?4000:2500);
+  if(watching())mpTimer=setTimeout(poll,hold?1500:inMatch?4000:2500);
 }
 /* players sorted by how far under par they are so far; finished players come first */
 function standings(){
@@ -679,7 +682,7 @@ function showResults(){
   panel("Results",`Lobby ${M.code}`,[board(true),["Menu",stay],["Leave lobby",()=>leaveMatch(menu)]]);poll();
 }
 /* ghosts: positions travel over Supabase Realtime's broadcast channel, nothing is stored */
-let net=null;
+let net=null,hold=null; /* hold: the wait after a hole, kept while you hide its screen to spectate */
 const ghosts=new Map(),ghostId=Math.random().toString(36).slice(2,10),clock=()=>performance.now()/1000;
 function netOpen(code){
   const c=net={code,at:clock(),ready:false,sent:0,beat:clock(),ref:1,last:""};
@@ -697,11 +700,15 @@ function netOpen(code){
     if(!b||typeof b.g!=="string"||![b.h,b.x,b.y].every(Number.isFinite))return;
     const old=ghosts.get(b.g),snap=!old||old.h!==b.h;
     ghosts.set(b.g,{name:String(b.n).slice(0,16),skin:BALLS[b.s]?b.s:"White",h:b.h,done:!!b.d,tx:b.x,ty:b.y,x:snap?b.x:old.x,y:snap?b.y:old.y,at:clock()});
-    if(b.d&&!old?.done&&mpLive?.waiting)poll(); /* someone just sank theirs */
+    if(b.d&&!old?.done&&hold)poll(); /* someone just sank theirs */
   };
 }
 /* called every frame: keeps the channel open during a match and reports where your ball is */
 function netTick(){
+  if(hold&&!(inMatch&&M===hold.mine&&st.hole===hold.at&&done))hold=null;
+  const bar=$("watch"),watching_=!!hold&&mode==="play"&&$("over").hidden;
+  if(bar.hidden===watching_)bar.hidden=!watching_;
+  if(watching_&&$("watchtext").textContent!==hold.text)$("watchtext").textContent=hold.text;
   if(!(SUPA&&inMatch&&M)){if(net){net.ws?.close();net=null;ghosts.clear()}return}
   const now=clock();
   if(!net||net.code!==M.code||(!net.ws||net.ws.readyState===3)&&now-net.at>3){net?.ws?.close();netOpen(M.code)}
@@ -729,21 +736,26 @@ function gate(hole){
   const box=document.createElement("div");box.className="gate";
   const status=document.createElement("p"),scores=board(false),inner=mpLive,mine=M,since=clock();
   let going=false;
-  const onShow=()=>box.isConnected&&!$("over").hidden&&M===mine&&inMatch&&st.hole===hole;
-  const go=()=>{if(!onShow())return false;mpLive=null;$("over").hidden=true;if(hole<HOLES.length-1){load(hole+1);cv.focus()}else showResults();return true};
+  /* move on only from the wait screen or while spectating, never out from under another window */
+  const onShow=()=>hold===live&&M===mine&&inMatch&&st.hole===hole&&($("over").hidden||box.isConnected);
+  const go=()=>{if(!onShow())return false;hold=mpLive=null;$("over").hidden=true;if(hole<HOLES.length-1){load(hole+1);cv.focus()}else showResults();return true};
   const skip=btn("Go on without them",go);skip.hidden=true;
-  const live={el:box,waiting:true,draw(){
+  const live={el:box,mine,at:hole,text:"Saving your score...",draw(){
     inner.draw();
     const all=M?.state?.players||[],me=all.find(p=>p.me),saved=me&&me.scores.length>hole;
     /* players who left, or have been silent for 45 seconds, aren't waited for */
     const behind=all.filter(p=>!p.me&&!p.gone&&p.idle<=45&&p.scores.length<=hole).map(p=>p.name);
     status.textContent=M?.error||(!saved?"Saving your score...":behind.length?`Waiting for ${behind.join(", ")}...`:hole<HOLES.length-1?"Everyone's done. Next hole coming up.":"Everyone's done. Here come the results.");
+    live.text=status.textContent;
     skip.hidden=!(behind.length&&clock()-since>90);
     if(saved&&!behind.length&&!going){going=true;setTimeout(()=>{if(!go())going=false},2500)}
   }};
-  box.append(status,scores,skip,btn("Exit to menu",()=>{$("over").hidden=true;menu()}));
-  mpLive=live;live.draw();return box;
+  /* hiding shows the whole course, so you can watch wherever the others are */
+  const hide=btn("Hide and watch",()=>{$("over").hidden=true;overview=true});
+  box.append(status,scores,hide,skip,btn("Exit to menu",()=>{$("over").hidden=true;menu()}));
+  mpLive=hold=live;live.draw();return box;
 }
+$("watchshow").onclick=()=>{if(!hold)return;mpLive=hold;panel(`Hole ${hold.at+1} done`,"",[hold.el]);hold.draw();poll()};
 function playMatch(){
   const n=M.scores.length;
   if(n>=HOLES.length){if(mode!=="menu")menu();return showResults()}
@@ -889,6 +901,7 @@ function lobby(){
 }
 /* newest first: add an entry here with every update, the top one is the version shown on the menu */
 const VERSIONS=[
+  ["1.7","Dec 30",["Multiplayer: hide the wait screen after a hole and watch the others play"]],
   ["1.6","Dec 30",["Multiplayer: see other players' ghost balls, and everyone moves to the next hole together"]],
   ["1.5","Dec 29",["Profiles and friends: add friends by username, see their stats and view level creators (website version)"]],
   ["1.4","Dec 29",["Tap a level in any list to open its own page, with its stats, song and your best score"]],
