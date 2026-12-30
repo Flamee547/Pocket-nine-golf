@@ -53,6 +53,12 @@ body.editing::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:
 .paints span{grid-column:1/-1;font-size:12px;font-weight:700;text-align:left}
 #panel .paints button{width:100%;aspect-ratio:1;min-width:0;min-height:0;padding:0;border-radius:50%;border:2px solid #10245c}
 #panel .paints button[aria-pressed="true"]{box-shadow:0 0 0 3px var(--flag)}
+.code{font-size:38px;font-weight:800;letter-spacing:.18em;font-variant-numeric:tabular-nums;user-select:all}
+.board{display:flex;flex-direction:column;gap:4px;width:100%;font-size:13px;text-align:left;font-variant-numeric:tabular-nums}
+.board div{display:flex;gap:8px;padding:5px 9px;border:1px solid var(--line);border-radius:8px}
+.board div span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board .me{border-color:var(--flag);font-weight:700}
+.board p{margin:0;text-align:center}
 .grounds i{width:40px;height:30px;border-radius:6px;border:2px solid #10245c}
 #panel .grounds button[aria-pressed="true"]{box-shadow:0 0 0 3px var(--flag)}
 #tabs{grid-column:1/-1;display:flex;gap:6px}
@@ -131,7 +137,7 @@ input,select,textarea{font:14px Inter,system-ui,sans-serif;background:var(--card
 #ground{background:linear-gradient(#5cc94f,#2e8b3d);border-top:5px solid #10245c;padding:14px max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 14px) max(16px,env(safe-area-inset-left,0px));display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:14px}
 #dock{display:flex;gap:14px;margin:0 auto}
 #ground .orb{--d:58px;font-size:13px}
-#side{display:flex;justify-content:center;align-items:flex-end;padding:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
+#side{display:flex;gap:26px;justify-content:center;align-items:flex-end;padding:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
 #side .orb{--d:64px}
 #kit{position:fixed;inset:0;z-index:3;overflow:auto;display:flex;flex-direction:column;align-items:center;background:linear-gradient(#969696,#3c3c3c);color:#fff;font-family:Fredoka,system-ui,sans-serif;padding:calc(env(safe-area-inset-top,0px) + 10px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 10px) max(16px,env(safe-area-inset-left,0px))}
 #kit[hidden]{display:none}
@@ -547,10 +553,11 @@ function show(m){
   mode=m;if(from!==m)sfx("screen");switchScreens(from,m);fx=[];trail=[];pending=null;swing=null;const ed=m==="edit",play=m==="play";
   $("card").hidden=!play||course.length<2;$("etop").hidden=$("tools").hidden=!ed;document.body.classList.toggle("editing",ed);$("over").hidden=true;
   $("hint").textContent=play?"Drag back and release to putt. Keys: arrows, space.":"";
-  $("acts").replaceChildren(...(play?[btn(testing?"Editor":"Menu",testing?()=>edit():confirmMenu),...(course[st.hole].size?[btn("Zoom out",b=>{overview=!overview;b.textContent=overview?"Zoom in":"Zoom out";aim=null;cv.focus()})]:[]),btn("Restart hole",()=>{st.scores.length=st.hole;load(st.hole);cv.focus()})]:[]));
+  $("acts").replaceChildren(...(play?[btn(testing?"Editor":"Menu",testing?()=>edit():confirmMenu),...(course[st.hole].size?[btn("Zoom out",b=>{overview=!overview;b.textContent=overview?"Zoom in":"Zoom out";aim=null;cv.focus()})]:[]),inMatch?btn("Standings",showStandings):btn("Restart hole",()=>{st.scores.length=st.hole;load(st.hole);cv.focus()})]:[]));
 }
 function hud(){
   const h=course[st.hole],tot=st.scores.reduce((a,b)=>a+b,0);
+  if(inMatch&&M){M.scores=st.scores.slice();M.hole=st.hole;M.strokes=st.strokes;saveMatch()}
   $("info").textContent=`${h.name} · par ${h.par} · strokes ${st.strokes}`;
   $("card").innerHTML=course.map((x,i)=>`<div class="${i===st.hole?"now":""}">${HOLES.indexOf(x)+1||i+1}<b>${st.scores[i]??""}</b></div>`).join("")+`<div>Tot<b>${tot||""}</b></div>`;
 }
@@ -567,9 +574,113 @@ function panel(title,text,buttons){
   $("ot").textContent=title;$("op").textContent=text;
   $("btns").replaceChildren(...buttons.map(b=>Array.isArray(b)?btn(b[0],b[1]):b));$("over").hidden=false;
 }
-function playCourse(c,test=false){course=c;testing=test;st.scores=[];load(0);cv.focus()}
+function playCourse(c,test=false){inMatch=false;course=c;testing=test;st.scores=[];load(0);cv.focus()}
+/* multiplayer: everyone plays all 18 at their own pace and the fewest strokes wins. M is your seat in a lobby */
+let M=null,inMatch=false,mpTimer,mpBusy=false,mpAgain=false,mpLive=null;
+async function rpc(fn,args){
+  const r=await soon(fetch(SUPA.url+"/rest/v1/rpc/"+fn,{method:"POST",headers:{apikey:SUPA.key,"Content-Type":"application/json"},body:JSON.stringify(args)}));
+  const text=await r.text();let j=null;try{j=text?JSON.parse(text):null}catch(e){}
+  if(!r.ok)throw new Error(j?.code==="PGRST202"?"Multiplayer isn't set up in the database yet.":j?.message||"Couldn't reach the server.");
+  return j;
+}
+const why=e=>e.message==="timeout"||e instanceof TypeError?"Couldn't reach the server.":e.message;
+const seat=()=>({p_id:M.id,p_secret:M.secret});
+const saveMatch=()=>write("golfMatch",M);
+const lost=e=>/no longer in that lobby/.test(e.message);
+function dropMatch(){clearTimeout(mpTimer);M=null;inMatch=false;saveMatch()}
+/* keep asking the server while a lobby screen or a match is on show */
+const watching=()=>M&&(inMatch||(mpLive?.el.isConnected&&!$("over").hidden));
+async function poll(){
+  clearTimeout(mpTimer);if(!M)return;
+  if(mpBusy){mpAgain=true;return}
+  mpBusy=true;const mine=M;
+  try{
+    const state=await rpc("golf_sync",{...seat(),p_scores:M.scores});
+    if(M===mine){M.state=state;M.error="";saveMatch();mpLive?.draw()}
+  }catch(e){
+    if(M===mine){if(lost(e)){const was=inMatch;dropMatch();if(was||mpLive?.el.isConnected)panel("Match over","That lobby has closed.",[["OK",menu]])}else{M.error=why(e);mpLive?.draw()}}
+  }
+  mpBusy=false;
+  if(mpAgain){mpAgain=false;return poll()}
+  if(watching())mpTimer=setTimeout(poll,inMatch?4000:2500);
+}
+/* players sorted by how far under par they are so far; finished players come first */
+function standings(){
+  return (M.state?.players||[]).map(p=>{const n=p.scores.length,total=p.scores.reduce((a,b)=>a+b,0);return{...p,n,total,rel:total-HOLES.slice(0,n).reduce((a,h)=>a+h.par,0),full:n===HOLES.length}})
+    .sort((a,b)=>b.full-a.full||a.gone-b.gone||a.rel-b.rel||b.n-a.n);
+}
+function verdict(list){
+  /* someone who left or has been silent for two minutes isn't waited for */
+  if(list.some(p=>!p.full&&!p.gone&&p.idle<120))return"Waiting for everyone to finish.";
+  const done=list.filter(p=>p.full);if(!done.length)return"Nobody finished.";
+  const best=Math.min(...done.map(p=>p.total)),who=done.filter(p=>p.total===best).map(p=>p.me?"You":p.name);
+  return who.length>1?`Tie: ${who.join(" and ")} on ${best} strokes.`:`${who[0]} ${who[0]==="You"?"win":"wins"} with ${best} strokes!`;
+}
+function board(final){
+  const el=document.createElement("div");el.className="board";
+  const live={el,draw(){
+    const list=standings(),rows=list.map((p,i)=>{const d=document.createElement("div");if(p.me)d.className="me";
+      for(const x of [`${i+1}. ${p.name}${p.me?" (you)":""}`,p.gone?"left":p.full?"done":p.idle>20?"away":`${p.n}/18`,p.n?`${p.total} (${rel(p.rel)})`:"-"]){const c=document.createElement("span");c.textContent=x;d.append(c)}
+      return d});
+    const note=document.createElement("p");note.textContent=M.error||(!M.state?"Loading scores...":final?verdict(list):"");
+    el.replaceChildren(...(note.textContent?[note]:[]),...rows);
+  }};
+  mpLive=live;live.draw();return el;
+}
+function showStandings(){panel("Standings",`Lobby ${M.code}`,[board(false),["Keep playing",()=>$("over").hidden=true]]);poll()}
+function showResults(){
+  const stay=()=>{$("over").hidden=true;menu()};
+  panel("Results",`Lobby ${M.code}`,[board(true),["Menu",stay],["Leave lobby",()=>leaveMatch(menu)]]);poll();
+}
+function playMatch(){
+  const n=M.scores.length;
+  if(n>=HOLES.length){if(mode!=="menu")menu();return showResults()}
+  /* strokes already taken on this hole stay counted if you leave and come back */
+  const kept=M.hole===n?M.strokes||0:0;
+  mpLive=null;course=HOLES;testing=false;st.scores=M.scores.slice();inMatch=true;load(n);st.strokes=kept;hud();cv.focus();poll();
+}
+function leaveMatch(then){
+  const args=seat();dropMatch();rpc("golf_leave",args).catch(()=>{});then();
+}
+function lobbyRoom(){
+  const code=document.createElement("div");code.className="code";code.textContent=M.code;
+  const list=document.createElement("div");list.className="board";
+  const start=btn("Start match",async b=>{b.disabled=true;try{await rpc("golf_start",seat());poll()}catch(e){M.error=why(e);mpLive?.draw()}});
+  const live={el:list,draw(){
+    if(M.state?.started)return playMatch();
+    const all=M.state?.players||[],me=all.find(p=>p.me);
+    const rows=all.map(p=>{const d=document.createElement("div");if(p.me)d.className="me";for(const x of [p.name+(p.me?" (you)":""),p.host?"host":p.idle>20?"away":"ready"]){const c=document.createElement("span");c.textContent=x;d.append(c)}return d});
+    const note=document.createElement("p");note.textContent=M.error||(!me?"Joining...":!me.host?"Waiting for the host to start.":all.length<2?"Waiting for a friend to join.":"Start when everyone is in.");
+    list.replaceChildren(...rows,note);
+    start.hidden=!me?.host;start.disabled=all.length<2;
+  }};
+  mpLive=live;start.hidden=true;
+  const copyIt=btn("Copy code",b=>navigator.clipboard?.writeText(M.code).then(()=>b.textContent="Copied",()=>b.textContent="Couldn't copy"));
+  panel("Lobby","Friends join with this code. Up to 8 players.",[code,copyIt,list,start,["Leave lobby",()=>leaveMatch(multiplayer)]]);
+  live.draw();poll();
+}
+function multiplayer(){
+  mpLive=null;M??=read("golfMatch");
+  if(M)return panel("Multiplayer",`You're in lobby ${M.code}.`,[["Go back in",()=>M.state?.started?playMatch():lobbyRoom()],["Leave lobby",()=>leaveMatch(multiplayer)],["Back",close]]);
+  const field=(label,max,value)=>{const i=document.createElement("input");i.maxLength=max;i.value=value;i.placeholder=label;i.setAttribute("aria-label",label);return i};
+  const name=field("Your name",16,read("golfNick")||prof.name),code=field("Lobby code",5,"");code.autocapitalize="characters";
+  const enter_=async join=>{
+    const n=name.value.trim(),c=code.value.trim().toUpperCase();
+    if(!n)return $("op").textContent="Type your name first.";
+    if(join&&c.length!==5)return $("op").textContent="Lobby codes are 5 letters and numbers.";
+    write("golfNick",n);const id=panelId;$("op").textContent=join?"Joining...":"Creating a lobby...";
+    try{
+      const got=await rpc(join?"golf_join":"golf_create",join?{p_code:c,p_name:n}:{p_name:n});
+      if(id!==panelId||$("over").hidden)return void rpc("golf_leave",{p_id:got.id,p_secret:got.secret}).catch(()=>{});
+      M={...got,scores:[],hole:0,strokes:0,state:null,error:""};saveMatch();lobbyRoom();
+    }catch(e){if(id===panelId)$("op").textContent=why(e)}
+  };
+  code.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();enter_(true)}};
+  panel("Multiplayer","All 18 holes. Fewest strokes wins.",[name,["Create lobby",()=>enter_(false)],code,["Join with code",()=>enter_(true)],["Back",close]]);
+}
 const ICON={
 play:'<path d="M9 5l22 15L9 35z"/>',
+friends:'<circle cx="13" cy="13" r="6"/><circle cx="28" cy="14" r="6"/><path d="M2 34c1-15 21-15 22 0zM22 24c6-5 16-1 16 10H27c0-4-2-8-5-10z"/>',
 ball:'<circle cx="20" cy="20" r="15"/><path d="M15 14h.1M23 12h.1M27 19h.1M19 21h.1" fill="none" stroke-width="3"/>',
 build:'<path d="M5 35l3-10L26 7l7 7-18 18zM22 11l7 7"/>',
 user:'<circle cx="20" cy="13" r="8"/><path d="M6 36c1-18 27-18 28 0z"/>',
@@ -587,11 +698,12 @@ function lobby(){
   $("coins").textContent="● "+prof.coins+" coins";
   const big="min(30vw,26vh,150px)",small="min(23vw,19vh,106px)";
   $("main").replaceChildren(orb("My ball","ball","#9b59f6",small,ballShop),orb("Play","play","#ff8a1f",big,chooseRound),orb("Creative","build","#e8457c",small,createMenu));
-  $("side").replaceChildren(orb(prof.name,"user","#12a5a0","64px",profile));
+  $("side").replaceChildren(orb(prof.name,"user","#12a5a0","64px",profile),...(SUPA?[orb("Multiplayer","friends","#2eaf4a","64px",multiplayer)]:[]));
   $("dock").replaceChildren(orb("Trophies","cup","#1d6fe0","58px",trophies),orb("Settings","gear","#1d6fe0","58px",settings),orb("Stats","bars","#1d6fe0","58px",stats));
 }
 /* newest first: add an entry here with every update, the top one is the version shown on the menu */
 const VERSIONS=[
+  ["1.3","Dec 29",["Multiplayer: make a lobby, invite friends with a code and play all 18 holes (website version)"]],
   ["1.2","Dec 29",["Pick the color of walls and bumpers in Level settings"]],
   ["1.1","Dec 29",["Version number on the main menu, with these update notes"]],
   ["1.0","Dec 28",["New levels ask for a name","A Published levels screen where you can delete yours","To publish, finish your own level in par or under","Accounts, and signing in to publish (website version)"]]
@@ -603,7 +715,7 @@ function whatsNew(){
 }
 $("ver").textContent="v"+VERSIONS[0][0];$("ver").setAttribute("aria-label",`Version ${VERSIONS[0][0]}, see updates`);$("ver").onclick=whatsNew;
 function menu(){
-  testing=false;course=HOLES;st.hole=0;done=true;moving=false;aim=null;ball={x:200,y:510,vx:0,vy:0};show("menu");$("info").textContent="";lobby();enter();
+  inMatch=false;testing=false;course=HOLES;st.hole=0;done=true;moving=false;aim=null;ball={x:200,y:510,vx:0,vy:0};show("menu");$("info").textContent="";lobby();enter();
 }
 let entering;
 function enter(){
@@ -618,7 +730,7 @@ const roundKey=c=>Object.keys(ROUNDS).find(k=>ROUNDS[k][1]===c);
 const bestOf=k=>k==="front"?st.best:prof.rounds?.[k]??null;
 const bestText=()=>Object.entries(ROUNDS).filter(([k])=>bestOf(k)!=null).map(([k,[n]])=>`${n}: ${bestOf(k)}`).join(" · ")||"No full round finished yet.";
 function chooseRound(){
-  panel("Play","Pick your round.",[...Object.values(ROUNDS).map(([n,c])=>[n,()=>playCourse(c)]),["Back",close]]);
+  panel("Play","Pick your round.",[...Object.values(ROUNDS).map(([n,c])=>[n,()=>playCourse(c)]),...(SUPA?[["Multiplayer",multiplayer]]:[]),["Back",close]]);
 }
 /* the ball screen: balls on two pages, clubs on a third */
 let PAGES,kitPage=0,kitPick="White";
@@ -737,7 +849,12 @@ function finish(){
   if(!restoring){sfx("cup");sfx(n===1?"ace":d<0?"good":d===0?"par":"over");if(earned)sfx("coins")}
   const name=n===1?"Hole in one!":d<=-2?"Eagle!":d===-1?"Birdie!":d===0?"Par":d===1?"Bogey":d===2?"Double bogey":`${d} over`;
   const text=`${n} ${n===1?"stroke":"strokes"} on a par ${h.par}.`;
-  if(testing){
+  if(inMatch&&M){
+    poll();
+    if(st.hole<course.length-1)later(name,text,[board(false),["Next hole",()=>{mpLive=null;load(st.hole+1);cv.focus()}]]);
+    else later(name,`${text} You finished all 18.`,[["See results",showResults]]);
+  }
+  else if(testing){
     const ok=d<=0;if(ok&&!restoring)markBeaten();
     const can=ONLINE&&(ok||beaten(draft));
     later(name,!ONLINE?text:ok?text+" Course beaten, so you can publish it.":`${text} Finish in ${h.par} ${h.par===1?"stroke":"strokes"} or fewer to ${can?"count":"publish it"}.`,[...(can?[["Publish",()=>publish(draft,()=>edit())]]:[]),["Back to editor",()=>edit()],["Play again",()=>playCourse(course,true)]]);
@@ -976,7 +1093,7 @@ let paused=false;
 function stay(){paused=false;$("over").hidden=true;cv.focus()}
 function confirmMenu(){
   paused=true;aim=null;drag=grab=null;
-  const text=mode==="edit"?"Your unsaved level stays under Creative, then Create, until you close the game. Press Save to keep it for good.":"Your progress in this game will be lost.";
+  const text=inMatch?"You can go back in from Multiplayer. Your strokes are kept.":mode==="edit"?"Your unsaved level stays under Creative, then Create, until you close the game. Press Save to keep it for good.":"Your progress in this game will be lost.";
   panel("Exit to menu?",text,[["Keep "+(mode==="edit"?"editing":"playing"),stay],["Exit to menu",menu]]);
   $("btns").firstChild.focus();
 }
