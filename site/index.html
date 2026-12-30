@@ -120,6 +120,15 @@ input,select,textarea{font:14px Inter,system-ui,sans-serif;background:var(--card
 #browse[hidden]{display:none}
 #lvl{position:fixed;inset:0;z-index:3;overflow:auto;display:grid;grid-template-columns:minmax(0,640px) auto;grid-template-rows:auto auto auto auto 1fr;justify-content:center;align-content:safe center;column-gap:18px;row-gap:14px;color:#fff;text-align:center;font-family:Fredoka,system-ui,sans-serif;font-weight:700;background:linear-gradient(#0b66f5,#08357f);padding:calc(env(safe-area-inset-top,0px) + 14px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 14px) max(16px,env(safe-area-inset-left,0px))}
 #lvl[hidden]{display:none}
+#lvl #lby button{background:none;border:0;padding:4px;color:inherit;font-size:inherit;text-shadow:inherit;text-decoration:underline;text-underline-offset:4px}
+.pcard{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%}
+.pcard canvas{width:64px;height:64px;background:none;border:0;box-shadow:none}.pcard strong{font-size:22px;overflow-wrap:anywhere}
+.pcard dl{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:100%;margin:0}
+.pcard dl div{border:1px solid var(--line);border-radius:8px;padding:5px 2px}.pcard dt{font-size:11px}.pcard dd{margin:0;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
+.flist{display:flex;flex-direction:column;gap:5px;width:100%;max-height:36vh;overflow:auto;text-align:left}
+.flist h3{margin:6px 0 0;font-size:13px}.flist p{margin:0;font-size:13px}
+.flist div{display:flex;align-items:center;gap:6px}.flist span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#panel .flist button{padding:5px 10px;font-size:13px}
 #lvl::before,#lvl::after{content:"";position:fixed;bottom:-70px;width:170px;height:130px;border-radius:50%;background:#3fae3f;border:4px solid #10245c;z-index:-1;pointer-events:none}
 #lvl::before{left:-60px}#lvl::after{right:-60px}
 #lvl button{font-family:inherit;font-weight:700;cursor:pointer}
@@ -613,10 +622,10 @@ function panel(title,text,buttons){
 function playCourse(c,test=false){fromPage=null;inMatch=false;course=c;testing=test;st.scores=[];load(0);cv.focus()}
 /* multiplayer: everyone plays all 18 at their own pace and the fewest strokes wins. M is your seat in a lobby */
 let M=null,inMatch=false,mpTimer,mpBusy=false,mpAgain=false,mpLive=null;
-async function rpc(fn,args){
-  const r=await soon(fetch(SUPA.url+"/rest/v1/rpc/"+fn,{method:"POST",headers:{apikey:SUPA.key,"Content-Type":"application/json"},body:JSON.stringify(args)}));
+async function rpc(fn,args,auth){
+  const r=await soon(fetch(SUPA.url+"/rest/v1/rpc/"+fn,{method:"POST",headers:{apikey:SUPA.key,"Content-Type":"application/json",...(auth?{Authorization:"Bearer "+auth}:{})},body:JSON.stringify(args)}));
   const text=await r.text();let j=null;try{j=text?JSON.parse(text):null}catch(e){}
-  if(!r.ok)throw new Error(j?.code==="PGRST202"?"Multiplayer isn't set up in the database yet.":j?.message||"Couldn't reach the server.");
+  if(!r.ok)throw new Error(j?.code==="PGRST202"?"This isn't set up in the database yet.":j?.message||"Couldn't reach the server.");
   return j;
 }
 const why=e=>e.message==="timeout"||e instanceof TypeError?"Couldn't reach the server.":e.message;
@@ -714,8 +723,77 @@ function multiplayer(){
   code.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();enter_(true)}};
   panel("Multiplayer","All 18 holes. Fewest strokes wins.",[name,["Create lobby",()=>enter_(false)],code,["Join with code",()=>enter_(true)],["Back",close]]);
 }
+/* profiles and friends (needs an account) */
+let requests=0,shared="";
+const social=async(fn,args={})=>rpc(fn,args,await token());
+const myStats=()=>({ball:prof.ball,sunk:prof.sunk,aces:prof.aces,front:st.best??null,back:bestOf("back"),all:bestOf("all")});
+/* what other players see of you */
+async function shareProfile(){
+  if(!SUPA||!session)return;
+  const stats=myStats(),now=session.uid+JSON.stringify(stats);
+  if(now===shared)return;
+  try{await social("golf_me",{p_name:session.username,p_stats:stats});shared=now}catch(e){}
+}
+function playerCard(name,stats,levels){
+  const el=document.createElement("div");el.className="pcard";
+  const c=document.createElement("canvas");c.width=c.height=80;ballArt(c,BALLS[stats.ball]?stats.ball:"White");
+  const h=document.createElement("strong");h.textContent=name;
+  const d=document.createElement("dl"),num=x=>Number.isFinite(x)?x:"-";
+  for(const [k,v] of [["Best 18",stats.all],["Front nine",stats.front],["Back nine",stats.back],["Holes sunk",stats.sunk],["Holes in one",stats.aces],...(levels==null?[]:[["Published",levels]])]){
+    const w=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=k;dd.textContent=num(v);w.append(dt,dd);d.append(w)}
+  el.append(c,h,d);return el;
+}
+const onPanel=id=>id===panelId&&!$("over").hidden;
+/* done returns to wherever the profile was opened from */
+async function viewProfile(id,done){
+  panel("Profile","Loading...",[["Back",done]]);const at=panelId;
+  try{
+    await shareProfile();
+    const c=await social("golf_profile",{p_id:id});if(!onPanel(at))return;
+    const act=(label,action)=>[label,async b=>{
+      if(action==="remove"&&c.relation==="friends"&&b.textContent!=="Sure?"){b.textContent="Sure?";return}
+      b.disabled=true;try{await social("golf_friend",{p_username:c.name,p_action:action});viewProfile(id,done)}catch(e){$("op").textContent=why(e)}}];
+    const [note,actions]={me:["This is you.",[]],friends:["You're friends.",[act("Remove friend","remove")]],sent:["Friend request sent.",[act("Cancel request","remove")]],
+      received:["They sent you a friend request.",[act("Accept","accept"),act("Decline","remove")]],none:["",[act("Add friend","add")]]}[c.relation];
+    panel("Profile",note,[playerCard(c.name,c.stats,c.levels),...actions,["Back",done]]);
+  }catch(e){if(onPanel(at))$("op").textContent=why(e)}
+}
+async function friends(note){
+  const out=()=>{$("over").hidden=true;lobby()};
+  if(!session)return panel("Friends","Sign in to add friends.",[["Create account",()=>account(true)],["Sign in",()=>account(false)],["Close",out]]);
+  panel("Friends","Loading...",[["Close",out]]);const at=panelId;
+  try{
+    await shareProfile();
+    const d=await social("golf_friends");if(!onPanel(at))return;
+    requests=d.incoming.length;
+    const i=document.createElement("input");i.maxLength=16;i.placeholder="Friend's username";i.setAttribute("aria-label","Friend's username");i.autocapitalize="none";i.spellcheck=false;
+    const change=async(name,action,b)=>{
+      if(!name)return $("op").textContent="Type a username first.";
+      if(b)b.disabled=true;
+      try{const got=await social("golf_friend",{p_username:name,p_action:action});friends(got==="sent"?`Request sent to ${name}.`:got==="friends"?`You and ${name} are friends.`:"")}
+      catch(e){$("op").textContent=why(e);if(b)b.disabled=false}
+    };
+    i.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();change(i.value.trim(),"add")}};
+    const list=document.createElement("div");list.className="flist";
+    const title=t=>{const h=document.createElement("h3");h.textContent=t;list.append(h)};
+    const line=(name,...buttons)=>{const r=document.createElement("div"),t=document.createElement("span");t.textContent=name;r.append(t,...buttons);list.append(r)};
+    if(d.incoming.length){title("Friend requests");for(const n of d.incoming)line(n,btn("Accept",b=>change(n,"accept",b)),btn("Decline",b=>change(n,"remove",b)))}
+    title(`Friends (${d.friends.length})`);
+    for(const f of d.friends)line(f.name,btn("View",()=>viewProfile(f.id,friends)));
+    if(!d.friends.length){const p=document.createElement("p");p.textContent="No friends yet. Add one by username.";list.append(p)}
+    if(d.outgoing.length){title("Waiting for a reply");for(const n of d.outgoing)line(n,btn("Cancel",b=>change(n,"remove",b)))}
+    panel("Friends",typeof note==="string"&&note?note:`Your username is ${session.username}.`,[i,["Add friend",b=>change(i.value.trim(),"add",b)],list,["Close",out]]);
+  }catch(e){if(onPanel(at))$("op").textContent=why(e)}
+}
+/* show a count on the menu when someone is waiting for an answer */
+async function countRequests(){
+  if(!SUPA||!session)return;
+  await shareProfile();
+  try{const n=(await social("golf_friends")).incoming.length;if(n!==requests){requests=n;if(mode==="menu")lobby()}}catch(e){}
+}
 const ICON={
 play:'<path d="M9 5l22 15L9 35z"/>',
+heart:'<path d="M20 35C-6 19 8-2 20 11 32-2 46 19 20 35z"/>',
 friends:'<circle cx="13" cy="13" r="6"/><circle cx="28" cy="14" r="6"/><path d="M2 34c1-15 21-15 22 0zM22 24c6-5 16-1 16 10H27c0-4-2-8-5-10z"/>',
 ball:'<circle cx="20" cy="20" r="15"/><path d="M15 14h.1M23 12h.1M27 19h.1M19 21h.1" fill="none" stroke-width="3"/>',
 build:'<path d="M5 35l3-10L26 7l7 7-18 18zM22 11l7 7"/>',
@@ -734,11 +812,12 @@ function lobby(){
   $("coins").textContent="● "+prof.coins+" coins";
   const big="min(30vw,26vh,150px)",small="min(23vw,19vh,106px)";
   $("main").replaceChildren(orb("My ball","ball","#9b59f6",small,ballShop),orb("Play","play","#ff8a1f",big,chooseRound),orb("Creative","build","#e8457c",small,createMenu));
-  $("side").replaceChildren(orb(prof.name,"user","#12a5a0","64px",profile),...(SUPA?[orb("Multiplayer","friends","#2eaf4a","64px",multiplayer)]:[]));
+  $("side").replaceChildren(orb(prof.name,"user","#12a5a0","64px",profile),...(SUPA?[orb("Multiplayer","friends","#2eaf4a","64px",multiplayer),orb(requests?`Friends (${requests})`:"Friends","heart","#e0432a","64px",()=>friends())]:[]));
   $("dock").replaceChildren(orb("Trophies","cup","#1d6fe0","58px",trophies),orb("Settings","gear","#1d6fe0","58px",settings),orb("Stats","bars","#1d6fe0","58px",stats));
 }
 /* newest first: add an entry here with every update, the top one is the version shown on the menu */
 const VERSIONS=[
+  ["1.5","Dec 29",["Profiles and friends: add friends by username, see their stats and view level creators (website version)"]],
   ["1.4","Dec 29",["Tap a level in any list to open its own page, with its stats, song and your best score"]],
   ["1.3","Dec 29",["Multiplayer: make a lobby, invite friends with a code and play all 18 holes (website version)"]],
   ["1.2","Dec 29",["Pick the color of walls and bumpers in Level settings"]],
@@ -752,7 +831,7 @@ function whatsNew(){
 }
 $("ver").textContent="v"+VERSIONS[0][0];$("ver").setAttribute("aria-label",`Version ${VERSIONS[0][0]}, see updates`);$("ver").onclick=whatsNew;
 function menu(){
-  inMatch=false;testing=false;course=HOLES;st.hole=0;done=true;moving=false;aim=null;ball={x:200,y:510,vx:0,vy:0};show("menu");$("info").textContent="";lobby();enter();
+  inMatch=false;testing=false;course=HOLES;st.hole=0;done=true;moving=false;aim=null;ball={x:200,y:510,vx:0,vy:0};show("menu");$("info").textContent="";lobby();enter();countRequests();
 }
 let entering;
 function enter(){
@@ -830,7 +909,7 @@ function stock(){
 $("kshop").onclick=shop;$("sback").onclick=ballShop;$("sprev").onclick=()=>shopTurn(shopPage-1);$("snext").onclick=()=>shopTurn(shopPage+1);
 function profile(){
   const i=document.createElement("input");i.maxLength=16;i.value=prof.name;i.setAttribute("aria-label","Player name");
-  if(SUPA&&session)return panel("Profile",`Signed in as ${session.username}. ${read("golfSync")?.dirty?"Saving your latest progress...":"Progress saved to your account."} ${bestText()}`,[["Sign out",()=>signOut()],["Close",close]]);
+  if(SUPA&&session){shareProfile();return panel("Profile",read("golfSync")?.dirty?"Saving your latest progress...":"Progress saved to your account.",[playerCard(session.username,myStats()),["Friends",()=>friends()],["Sign out",()=>signOut()],["Close",close]])}
   panel("Profile",bestText(),[i,["Save name",()=>{prof.name=i.value.trim()||"Player";saveProf();close()}],...(SUPA?[["Sign in",()=>account(false)],["Create account",()=>account(true)]]:[])]);
 }
 function stats(){
@@ -1010,7 +1089,7 @@ async function online(mine){
           if(b.textContent!=="Sure?"){b.textContent="Sure?";return}
           try{const gone=await api("/rest/v1/levels?id=eq."+e.id,{method:"DELETE",token:await token(),prefer:"return=representation"});if(!gone?.length)throw new Error("not deleted");delete prof.sent;saveProf();if(b.isConnected)again()}catch(err){b.textContent="Failed"}
         }]);
-        return row(e.level,e.owner?e.author+" \u2713":e.author,actions);
+        return row(e.level,e.owner?e.author+" \u2713":e.author,actions,e.owner);
       })});
     }catch(e){fail("Couldn't load online levels. Check your internet and try again.")}
     return;
@@ -1076,7 +1155,7 @@ async function push(){
       const newer=await pullSave();if(newer&&idle()){try{sessionStorage.setItem("golfNote","Your account had newer progress from another device, so it was loaded.")}catch(e){}adopt(newer)}
       return false;
     }
-    write("golfSync",{user:session.uid,rev:rows[0].updated_at,dirty:n!==edits});
+    write("golfSync",{user:session.uid,rev:rows[0].updated_at,dirty:n!==edits});shareProfile();
     if(n!==edits){clearTimeout(pushTimer);pushTimer=setTimeout(push,2000)}
     return true;
   }catch(e){return false}finally{pushing=false}
@@ -1308,8 +1387,8 @@ function badge(par){
 let viewing=null,fromPage=null;
 const counts=level=>[level.water.length+level.sand.length+level.slopes.length+(level.ice?.length||0)+(level.lava?.length||0),level.walls.length+level.bumpers.length+level.movers.length+(level.blocks?.length||0)];
 const bestKey=level=>{let h=5381;for(const c of sig(level))h=(h*33^c.charCodeAt(0))>>>0;return h.toString(36)};
-function row(level,author,actions){
-  const r=btn("",()=>levelPage({level,author,actions}));r.className="lv";
+function row(level,author,actions,owner){
+  const r=btn("",()=>levelPage({level,author,actions,owner}));r.className="lv";
   const t=document.createElement("span");t.className="lvtext";
   const add=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;t.append(e)};
   const [hazards,extras]=counts(level);
@@ -1320,6 +1399,7 @@ function row(level,author,actions){
 function levelPage(v){
   viewing=v;const {level,author,actions}=v,[hazards,extras]=counts(level);
   show("level");$("info").textContent="";$("lname").textContent=level.name;$("lby").textContent="By "+author;
+  if(SUPA&&session&&v.owner){const b=btn("By "+author+" · View profile",()=>viewProfile(v.owner,()=>$("over").hidden=true));$("lby").replaceChildren(b)}
   $("ldiff").replaceChildren(badge(level.par));
   $("lstats").replaceChildren(...[["Par",level.par],["Size",["Standard","Large","Huge"][level.size||0]],["Hazards",hazards],["Obstacles",extras]].flatMap(([k,x])=>{const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=k;dd.textContent=x;return[dt,dd]}));
   const best=prof.levelBests?.[bestKey(level)];
@@ -1694,7 +1774,7 @@ window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.ho
 if(SUPA){
   session=read("golfAuth");
   if(session&&read("golfSync")?.user!==session.uid){session=null;write("golfAuth",null)} /* a sign-in that never finished */
-  refresh();
+  refresh();countRequests();
   document.addEventListener("visibilitychange",()=>{if(document.hidden){if(session&&read("golfSync")?.dirty)push()}else refresh()});
   addEventListener("online",refresh);
   let note="";try{note=sessionStorage.getItem("golfNote");sessionStorage.removeItem("golfNote")}catch(e){}
