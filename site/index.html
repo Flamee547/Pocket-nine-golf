@@ -844,7 +844,8 @@ async function viewProfile(id,done){
       b.disabled=true;try{await social("golf_friend",{p_username:c.name,p_action:action});viewProfile(id,done)}catch(e){$("op").textContent=why(e)}}];
     const [note,actions]={me:["This is you.",[]],friends:["You're friends.",[act("Remove friend","remove")]],sent:["Friend request sent.",[act("Cancel request","remove")]],
       received:["They sent you a friend request.",[act("Accept","accept"),act("Decline","remove")]],none:["",[act("Add friend","add")]]}[c.relation];
-    panel("Profile",note,[playerCard(c.name,c.stats,c.levels),...actions,["Back",done]]);
+    const theirs=c.levels?[[`See levels (${c.levels})`,()=>playerLevels(id,c.name,()=>viewProfile(id,done))]]:[];
+    panel("Profile",note,[playerCard(c.name,c.stats,c.levels),...theirs,...actions,["Back",done]]);
   }catch(e){if(onPanel(at))$("op").textContent=why(e)}
 }
 async function friends(note){
@@ -980,6 +981,7 @@ function lobby(){
 }
 /* newest first: add an entry here with every update, the top one is the version shown on the menu */
 const VERSIONS=[
+  ["1.10","Dec 30",["See the levels a player has published from their profile (website version)"]],
   ["1.9","Dec 30",["See which friends are online and invite them to multiplayer (website version)"]],
   ["1.8","Dec 30",["Multiplayer moved into the Creative menu"]],
   ["1.7","Dec 30",["Multiplayer: hide the wait screen after a hole and watch the others play"]],
@@ -1076,7 +1078,7 @@ function stock(){
 $("kshop").onclick=shop;$("sback").onclick=ballShop;$("sprev").onclick=()=>shopTurn(shopPage-1);$("snext").onclick=()=>shopTurn(shopPage+1);
 function profile(){
   const i=document.createElement("input");i.maxLength=16;i.value=prof.name;i.setAttribute("aria-label","Player name");
-  if(SUPA&&session){shareProfile();return panel("Profile",read("golfSync")?.dirty?"Saving your latest progress...":"Progress saved to your account.",[playerCard(session.username,myStats()),["Friends",()=>friends()],["Sign out",()=>signOut()],["Close",close]])}
+  if(SUPA&&session){shareProfile();return panel("Profile",read("golfSync")?.dirty?"Saving your latest progress...":"Progress saved to your account.",[playerCard(session.username,myStats()),["My published levels",()=>playerLevels(session.uid,session.username,profile)],["Friends",()=>friends()],["Sign out",()=>signOut()],["Close",close]])}
   panel("Profile",bestText(),[i,["Save name",()=>{prof.name=i.value.trim()||"Player";saveProf();close()}],...(SUPA?[["Sign in",()=>account(false)],["Create account",()=>account(true)]]:[])]);
 }
 function stats(){
@@ -1233,6 +1235,37 @@ async function publish(level,back){
     done("Published","People who can open this game can now play it under Online levels.");
   }catch(e){done("Didn't publish",e.code==="invalid_argument"||e.code==="not_granted"?"You can play online levels, but your access doesn't allow publishing.":"Couldn't reach online levels. Try again in a moment.")}
 }
+function publishedRows(found,again){
+  const all=[];
+  for(const x of found)try{all.push({id:+x.id,owner:x.owner,author:String(x.author).slice(0,16),level:clean(JSON.parse(x.data))})}catch(e){}
+  return all.map(e=>()=>{
+    const actions=[["Play",()=>playCourse([copy(e.level)])],["Save",b=>{levels.push(copy(e.level));store("golfLevels",levels);b.textContent="Saved";b.disabled=true}]];
+    if(session&&e.owner===session.uid)actions.push(["Delete",async b=>{
+      if(b.textContent!=="Sure?"){b.textContent="Sure?";return}
+      try{const gone=await api("/rest/v1/levels?id=eq."+e.id,{method:"DELETE",token:await token(),prefer:"return=representation"});if(!gone?.length)throw new Error("not deleted");delete prof.sent;saveProf();if(b.isConnected)again()}catch(err){b.textContent="Failed"}
+    }]);
+    return row(e.level,e.owner?e.author+" \u2713":e.author,actions,e.owner);
+  });
+}
+/* the levels one player has published, opened from their profile; the arrow goes back to it */
+function playerLevels(id,name,reopen){
+  const from=mode,before=list,page=viewing;
+  const back=()=>{
+    if(from==="level"){list=before;levelPage(page)}
+    else if(from==="browse"){list=before;show("browse");renderList(true)}
+    else if(from==="hub")createMenu();else menu();
+    reopen();
+  };
+  const screen={title:id===session?.uid?"Your levels":`${name}'s levels`,back};
+  const load=async()=>{
+    openList({...screen,empty:"Loading..."});const at=shows,here=()=>at===shows&&mode==="browse";
+    try{
+      const found=await supa("?select=id,name,author,data,owner&order=created_at.desc&limit=100&owner=eq."+encodeURIComponent(id));
+      if(here())openList({...screen,empty:"No published levels.",entries:publishedRows(found,load)});
+    }catch(e){if(here())openList({...screen,empty:"Couldn't load levels. Check your internet and try again.",foot:[["Try again",load]]})}
+  };
+  $("over").hidden=true;load();
+}
 async function online(mine){
   const own=mine===true,again=()=>online(own);
   const screen={title:own?"Published levels":"Online levels"},foot=[["Refresh",again],...(own?[["My levels",myLevels]]:[])];
@@ -1247,16 +1280,7 @@ async function online(mine){
       const q=c=>"?select="+c+"&order=created_at.desc&limit=100";
       const found=await (own?supa(q("id,name,author,data,owner")+"&owner=eq."+session.uid):supa(q("id,name,author,data,owner")).catch(()=>supa(q("name,author,data")))); /* the second form is for a database without accounts yet */
       if(!here())return;
-      const all=[];
-      for(const x of found)try{all.push({id:+x.id,owner:x.owner,author:String(x.author).slice(0,16),level:clean(JSON.parse(x.data))})}catch(e){}
-      openList({...screen,empty:none,foot,entries:all.map(e=>()=>{
-        const actions=play(e.level);
-        if(session&&e.owner===session.uid)actions.push(["Delete",async b=>{
-          if(b.textContent!=="Sure?"){b.textContent="Sure?";return}
-          try{const gone=await api("/rest/v1/levels?id=eq."+e.id,{method:"DELETE",token:await token(),prefer:"return=representation"});if(!gone?.length)throw new Error("not deleted");delete prof.sent;saveProf();if(b.isConnected)again()}catch(err){b.textContent="Failed"}
-        }]);
-        return row(e.level,e.owner?e.author+" \u2713":e.author,actions,e.owner);
-      })});
+      openList({...screen,empty:none,foot,entries:publishedRows(found,again)});
     }catch(e){fail("Couldn't load online levels. Check your internet and try again.")}
     return;
   }
@@ -1593,9 +1617,10 @@ function openList(next){
   const same=mode==="browse"&&list.title===next.title;
   list={page:same?list.page:0,entries:[],empty:"",foot:[],...next};
   if(mode!=="browse"||!$("over").hidden)show("browse");
+  $("bback").setAttribute("aria-label",list.back?"Back to profile":"Back to Creative");
   renderList(same);
 }
-$("bback").onclick=createMenu;
+$("bback").onclick=()=>(list.back||createMenu)();
 $("bprev").onclick=()=>{list.page--;renderList()};
 $("bnext").onclick=()=>{list.page++;renderList()};
 function myLevels(){
