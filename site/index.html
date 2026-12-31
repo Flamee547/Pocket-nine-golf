@@ -86,7 +86,7 @@ input,select,textarea{font:14px Inter,system-ui,sans-serif;background:var(--card
 #back{width:52px;height:44px;padding:0;background:#ff8a1f;border:3px solid #fff;box-shadow:0 0 0 3px #10245c;border-radius:12px;color:#fff;font-size:24px}
 #hubcoins{color:#ffe14d;font-weight:700;font-size:17px;font-variant-numeric:tabular-nums}
 #tiles{--w:min(150px,calc(50vw - 26px));margin:auto;padding:14px 0;display:flex;flex-wrap:wrap;gap:18px;width:calc(var(--w)*2 + 18px);justify-content:center}
-#hub #tiles .tile{width:var(--w)}
+#hub #tiles .tile{width:var(--w);font-size:min(19px,calc(var(--w)*.145))}
 #hub .tile{aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px;color:#fff;font-size:19px;background:linear-gradient(#a6ee45 50%,#5cc51f 50%);border:3px solid #fff;border-radius:14px;box-shadow:0 0 0 3px #10245c,0 9px 0 3px #061b4a80;text-shadow:0 2px 0 #10245c,0 0 3px #10245c;transition:transform .12s}
 #hub .tile:hover{transform:translateY(-3px)}#hub .tile:active{transform:scale(.95)}
 .tile svg{width:62%;height:62%;stroke:#10245c;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
@@ -896,11 +896,12 @@ function lobby(){
   $("coins").textContent="● "+prof.coins+" coins";
   const big="min(30vw,26vh,150px)",small="min(23vw,19vh,106px)";
   $("main").replaceChildren(orb("My ball","ball","#9b59f6",small,ballShop),orb("Play","play","#ff8a1f",big,chooseRound),orb("Creative","build","#e8457c",small,createMenu));
-  $("side").replaceChildren(orb(prof.name,"user","#12a5a0","64px",profile),...(SUPA?[orb("Multiplayer","friends","#2eaf4a","64px",multiplayer),orb(requests?`Friends (${requests})`:"Friends","heart","#e0432a","64px",()=>friends())]:[]));
+  $("side").replaceChildren(orb(prof.name,"user","#12a5a0","64px",profile),...(SUPA?[orb(requests?`Friends (${requests})`:"Friends","heart","#e0432a","64px",()=>friends())]:[]));
   $("dock").replaceChildren(orb("Trophies","cup","#1d6fe0","58px",trophies),orb("Settings","gear","#1d6fe0","58px",settings),orb("Stats","bars","#1d6fe0","58px",stats));
 }
 /* newest first: add an entry here with every update, the top one is the version shown on the menu */
 const VERSIONS=[
+  ["1.8","Dec 30",["Multiplayer moved into the Creative menu"]],
   ["1.7","Dec 30",["Multiplayer: hide the wait screen after a hole and watch the others play"]],
   ["1.6","Dec 30",["Multiplayer: see other players' ghost balls, and everyone moves to the next hole together"]],
   ["1.5","Dec 29",["Profiles and friends: add friends by username, see their stats and view level creators (website version)"]],
@@ -932,7 +933,7 @@ const roundKey=c=>Object.keys(ROUNDS).find(k=>ROUNDS[k][1]===c);
 const bestOf=k=>k==="front"?st.best:prof.rounds?.[k]??null;
 const bestText=()=>Object.entries(ROUNDS).filter(([k])=>bestOf(k)!=null).map(([k,[n]])=>`${n}: ${bestOf(k)}`).join(" · ")||"No full round finished yet.";
 function chooseRound(){
-  panel("Play","Pick your round.",[...Object.values(ROUNDS).map(([n,c])=>[n,()=>playCourse(c)]),...(SUPA?[["Multiplayer",multiplayer]]:[]),["Back",close]]);
+  panel("Play","Pick your round.",[...Object.values(ROUNDS).map(([n,c])=>[n,()=>playCourse(c)]),["Back",close]]);
 }
 /* the ball screen: balls on two pages, clubs on a third */
 let PAGES,kitPage=0,kitPick="White";
@@ -1088,8 +1089,8 @@ holes:'<ellipse cx="20" cy="32" rx="16" ry="6" fill="#2e8b3d"/><ellipse cx="17" 
 scores:'<path d="M14 16h12v21H14z" fill="#35e0e6"/><path d="M2 23h12v14H2zM26 27h12v10H26z" fill="#23b8c4"/><path d="M15 3h10v4c0 7-10 7-10 0z" fill="#ffd23f"/>'};
 function createMenu(){
   show("hub");$("info").textContent="";$("hubcoins").textContent="● "+prof.coins;
-  $("tiles").replaceChildren(...[["create","Create",startCreate],["saved","Saved",myLevels],ONLINE&&["online","Online",online],["daily","Daily",daily],["scores","Scores",scores]].filter(Boolean).map(([art,label,fn])=>{
-    const b=btn("",fn);b.className="tile";b.innerHTML=`<svg viewBox="0 0 40 40" aria-hidden="true">${ART[art]}</svg>`;b.append(label);return b}));
+  $("tiles").replaceChildren(...[["create","Create",startCreate],["saved","Saved",myLevels],ONLINE&&["online","Online",online],SUPA&&["multi","Multiplayer",multiplayer],["daily","Daily",daily],["scores","Scores",scores]].filter(Boolean).map(([art,label,fn])=>{
+    const b=btn("",fn);b.className="tile";b.innerHTML=`<svg viewBox="0 0 40 40" aria-hidden="true">${ART[art]||`<g fill="#ffd23f" stroke="#10245c" stroke-width="2.5" stroke-linejoin="round">${ICON.friends}</g>`}</svg>`;b.append(label);return b}));
 }
 $("back").onclick=menu;
 /* every new level gets a name before the editor opens */
@@ -1295,7 +1296,7 @@ let paused=false;
 function stay(){paused=false;$("over").hidden=true;cv.focus()}
 function confirmMenu(){
   paused=true;aim=null;drag=grab=null;
-  const text=inMatch?"You can go back in from Multiplayer. Your strokes are kept.":mode==="edit"?"Your unsaved level stays under Creative, then Create, until you close the game. Press Save to keep it for good.":"Your progress in this game will be lost.";
+  const text=inMatch?"You can go back in from Creative, then Multiplayer. Your strokes are kept.":mode==="edit"?"Your unsaved level stays under Creative, then Create, until you close the game. Press Save to keep it for good.":"Your progress in this game will be lost.";
   panel("Exit to menu?",text,[["Keep "+(mode==="edit"?"editing":"playing"),stay],["Exit to menu",menu]]);
   $("btns").firstChild.focus();
 }
