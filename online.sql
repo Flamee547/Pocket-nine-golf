@@ -1,6 +1,11 @@
 -- Pocket Nine Golf: multiplayer, friends, online status, invites and the leaderboard. Run in Supabase: SQL Editor, paste, Run.
 -- Safe to run again.
 -- Pocket Nine Golf multiplayer. Run once in Supabase: SQL Editor, paste, Run.
+-- the game's one owner (filled by owner.sql); players only ever see a yes or no
+create table if not exists public.game_owner (user_id uuid primary key references auth.users(id) on delete cascade);
+alter table public.game_owner enable row level security;
+revoke all on public.game_owner from anon, authenticated;
+
 create table if not exists public.lobbies (
   code text primary key,
   started boolean not null default false,
@@ -20,6 +25,18 @@ create table if not exists public.lobby_players (
 alter table public.lobbies enable row level security;
 alter table public.lobby_players enable row level security;
 revoke all on public.lobbies, public.lobby_players from anon, authenticated;
+
+-- the owner tag in a lobby is set here from who is signed in, never from what the game sends
+alter table public.lobby_players add column if not exists owner boolean not null default false;
+create or replace function public.golf_mark_owner() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  new.owner := exists (select 1 from game_owner where user_id = auth.uid());
+  return new;
+end $$;
+drop trigger if exists golf_owner_tag on public.lobby_players;
+create trigger golf_owner_tag before insert on public.lobby_players for each row execute function public.golf_mark_owner();
+revoke all on function public.golf_mark_owner() from public, anon, authenticated;
 
 create or replace function public.golf_join(p_code text, p_name text) returns json
 language plpgsql security definer set search_path = public as $$
@@ -66,7 +83,7 @@ begin
   select min(joined) into host from lobby_players where code = l.code and not gone;
   return json_build_object('code', l.code, 'started', l.started, 'players',
     (select json_agg(json_build_object('name', name, 'scores', scores, 'gone', gone,
-       'idle', extract(epoch from now() - seen)::int, 'me', id = me.id, 'host', joined = host) order by joined)
+       'idle', extract(epoch from now() - seen)::int, 'me', id = me.id, 'host', joined = host, 'owner', owner) order by joined)
      from lobby_players where code = l.code));
 end $$;
 
@@ -136,6 +153,7 @@ end $$;
 create or replace function public.golf_card(p_id uuid) returns json
 language sql security definer set search_path = public as $$
   select json_build_object('id', user_id, 'name', name, 'stats', stats,
+    'owner', exists (select 1 from game_owner o where o.user_id = p.user_id),
     'levels', (select count(*) from levels where owner = p.user_id),
     'relation', case
       when p.user_id = auth.uid() then 'me'

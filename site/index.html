@@ -342,6 +342,8 @@ body:not(.still) #over:not([hidden]) #panel{animation:popin .25s cubic-bezier(.3
 #panel .flist div{gap:8px;padding:8px;background:#fff;color:#10245c;border:3px solid #10245c;border-radius:13px;box-shadow:0 4px 0 #061b4a80}
 #panel .flist div.ask{background:#fff3b8}#panel .flist div.sent{background:#dde7fb}
 #panel .sinkview{width:150px;height:150px;align-self:center;background:#46ab41;border:3px solid #10245c;border-radius:14px;box-shadow:none;cursor:default}
+.otag{display:block;width:max-content;margin:0 0 1px;padding:0 6px;border-radius:6px;background:#ffd23f;color:#10245c;border:1.5px solid #10245c;font-size:9px;font-weight:700;line-height:13px;letter-spacing:.06em}
+#panel .board .otag{flex:none}.pcard .otag{margin:0 0 -4px;font-size:11px;line-height:16px}
 #panel .ltabs{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
 #panel .flist .rank{cursor:pointer}#panel .flist .rank.me{background:#fff3b8}
 #panel .flist .rank b{flex:none;min-width:24px;text-align:center;font-size:16px}
@@ -729,6 +731,7 @@ function board(final){
   const live={el,draw(){
     const list=standings(),rows=list.map((p,i)=>{const d=document.createElement("div");if(p.me)d.className="me";
       for(const x of [`${i+1}. ${p.name}${p.me?" (you)":""}`,p.gone?"left":p.full?"done":p.idle>20?"away":`${p.n}/18`,p.n?`${p.total} (${rel(p.rel)})`:"-"]){const c=document.createElement("span");c.textContent=x;d.append(c)}
+      if(p.owner)d.firstChild.prepend(ownerTag());
       return d});
     const note=document.createElement("p");note.textContent=M.error||(!M.state?"Loading scores...":final?verdict(list):"");
     el.replaceChildren(...(note.textContent?[note]:[]),...rows);
@@ -780,6 +783,13 @@ function netTick(){
     net.send("broadcast",{type:"broadcast",event:"ball",payload:{g:ghostId,n:name,s:prof.ball,h:st.hole,x:Math.round(ball.x*10)/10,y:Math.round(ball.y*10)/10,d:done?1:0}});
   }
 }
+/* a nickname only counts as the owner's if nobody else in the lobby is using it */
+const ownerName=name=>{const same=(M?.state?.players||[]).filter(p=>p.name===name);return same.length>0&&same.every(p=>p.owner)};
+function ownerBadge(x,y){
+  g.font="700 9px Fredoka,system-ui";g.textAlign="center";const w=g.measureText("OWNER").width+10;
+  g.fillStyle="#ffd23f";g.strokeStyle="#10245c";g.lineWidth=1.5;g.beginPath();g.rect(x-w/2,y-9,w,12);g.fill();g.stroke();
+  g.fillStyle="#10245c";g.fillText("OWNER",x,y);
+}
 function drawGhosts(){
   if(mode!=="play"||!inMatch)return;
   for(const o of ghosts.values()){
@@ -787,6 +797,7 @@ function drawGhosts(){
     o.x+=(o.tx-o.x)*.2;o.y+=(o.ty-o.y)*.2;
     g.globalAlpha=.5;paintBall(g,o.x,o.y,R,o.skin);g.strokeStyle="#111";g.lineWidth=2;g.beginPath();g.arc(o.x,o.y,R,0,7);g.stroke();
     g.globalAlpha=.9;g.font="700 12px Fredoka,system-ui";g.textAlign="center";g.lineWidth=3;g.strokeStyle="#000a";g.strokeText(o.name,o.x,o.y-R-6);g.fillStyle="#fff";g.fillText(o.name,o.x,o.y-R-6);
+    if(ownerName(o.name))ownerBadge(o.x,o.y-R-20);
   }
   g.globalAlpha=1;
 }
@@ -837,7 +848,7 @@ function lobbyRoom(sent){
   const live={el:list,draw(){
     if(M.state?.started)return playMatch();
     const all=M.state?.players||[],me=all.find(p=>p.me);
-    const rows=all.map(p=>{const d=document.createElement("div");if(p.me)d.className="me";for(const x of [p.name+(p.me?" (you)":""),p.host?"host":p.idle>20?"away":"ready"]){const c=document.createElement("span");c.textContent=x;d.append(c)}return d});
+    const rows=all.map(p=>{const d=document.createElement("div");if(p.me)d.className="me";for(const x of [p.name+(p.me?" (you)":""),p.host?"host":p.idle>20?"away":"ready"]){const c=document.createElement("span");c.textContent=x;d.append(c)}if(p.owner)d.firstChild.prepend(ownerTag());return d});
     const note=document.createElement("p");note.textContent=M.error||(!me?"Joining...":!me.host?"Waiting for the host to start.":all.length<2?"Waiting for a friend to join.":"Start when everyone is in.");
     list.replaceChildren(...rows,note);
     start.hidden=!me?.host;start.disabled=all.length<2;
@@ -877,14 +888,15 @@ async function shareProfile(){
   if(now===shared)return;
   try{await social("golf_me",{p_name:session.username,p_stats:stats});shared=now}catch(e){}
 }
-function playerCard(name,stats,levels){
+const ownerTag=()=>{const e=document.createElement("small");e.className="otag";e.textContent="OWNER";return e};
+function playerCard(name,stats,levels,boss){
   const el=document.createElement("div");el.className="pcard";
   const c=document.createElement("canvas");c.width=c.height=80;ballArt(c,BALLS[stats.ball]?stats.ball:"White");
   const h=document.createElement("strong");h.textContent=name;
   const d=document.createElement("dl"),num=x=>Number.isFinite(x)?x:"-";
   for(const [k,v] of [["Best 18",stats.all],["Front nine",stats.front],["Back nine",stats.back],["Holes sunk",stats.sunk],["Holes in one",stats.aces],...(levels==null?[]:[["Published",levels]])]){
     const w=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=k;dd.textContent=num(v);w.append(dt,dd);d.append(w)}
-  el.append(c,h,d);return el;
+  el.append(c,...(boss?[ownerTag()]:[]),h,d);return el;
 }
 const onPanel=id=>id===panelId&&!$("over").hidden;
 /* done returns to wherever the profile was opened from */
@@ -904,7 +916,7 @@ async function viewProfile(id,done){
       mod.push(is?["Unban player",async b=>{b.disabled=true;try{await social("golf_admin_ban",{p_user:id,p_ban:false});viewProfile(id,done)}catch(e){$("op").textContent=why(e)}}]:["Ban player",()=>banPlayer(id,c.name,done)]);
     }
     const theirs=c.levels?[[`See levels (${c.levels})`,()=>playerLevels(id,c.name,()=>viewProfile(id,done))]]:[];
-    panel("Profile",note,[playerCard(c.name,c.stats,c.levels),...theirs,...actions,...mod,["Back",done]]);
+    panel("Profile",note,[playerCard(c.name,c.stats,c.levels,c.owner),...theirs,...actions,...mod,["Back",done]]);
   }catch(e){if(onPanel(at))$("op").textContent=why(e)}
 }
 async function friends(note){
@@ -1081,6 +1093,7 @@ function lobby(){
 }
 /* newest first: add an entry here with every update, the top one is the version shown on the menu */
 const VERSIONS=[
+  ["1.20","Dec 31",["An owner tag on the game owner's profile and name in multiplayer"]],
   ["1.19","Dec 31",["Moderation tools for the game owner"]],
   ["1.18","Dec 31",["Offensive level names are now blocked"]],
   ["1.17","Dec 31",["New in the shop: effects that play when your ball drops in"]],
@@ -1223,7 +1236,7 @@ function stock(){
 $("kshop").onclick=shop;$("sback").onclick=ballShop;$("sprev").onclick=()=>shopTurn(shopPage-1);$("snext").onclick=()=>shopTurn(shopPage+1);
 function profile(){
   const i=document.createElement("input");i.maxLength=16;i.value=prof.name;i.setAttribute("aria-label","Player name");
-  if(SUPA&&session){shareProfile();return panel("Profile",read("golfSync")?.dirty?"Saving your latest progress...":"Progress saved to your account.",[playerCard(session.username,myStats()),["My published levels",()=>playerLevels(session.uid,session.username,profile)],["Friends",()=>friends()],...(owner?[["Owner tools",ownerTools]]:[]),["Sign out",()=>signOut()],["Close",close]])}
+  if(SUPA&&session){shareProfile();return panel("Profile",read("golfSync")?.dirty?"Saving your latest progress...":"Progress saved to your account.",[playerCard(session.username,myStats(),null,owner),["My published levels",()=>playerLevels(session.uid,session.username,profile)],["Friends",()=>friends()],...(owner?[["Owner tools",ownerTools]]:[]),["Sign out",()=>signOut()],["Close",close]])}
   panel("Profile",bestText(),[i,["Save name",()=>{prof.name=i.value.trim()||"Player";saveProf();close()}],...(SUPA?[["Sign in",()=>account(false)],["Create account",()=>account(true)]]:[])]);
 }
 function stats(){
