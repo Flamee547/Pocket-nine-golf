@@ -666,7 +666,7 @@ function show(m){
 function hud(){
   const h=course[st.hole],tot=st.scores.reduce((a,b)=>a+b,0);
   if(inMatch&&M){M.scores=st.scores.slice();M.hole=st.hole;M.strokes=st.strokes;saveMatch()}
-  $("info").textContent=`${h.name} · par ${h.par} · strokes ${st.strokes}`;
+  $("info").textContent=`${safeName(h.name)} · par ${h.par} · strokes ${st.strokes}`;
   $("card").innerHTML=course.map((x,i)=>`<div class="${i===st.hole?"now":""}">${HOLES.indexOf(x)+1||i+1}<b>${st.scores[i]??""}</b></div>`).join("")+`<div>Tot<b>${tot||""}</b></div>`;
 }
 function load(i,fresh=true){
@@ -1076,6 +1076,7 @@ function lobby(){
 }
 /* newest first: add an entry here with every update, the top one is the version shown on the menu */
 const VERSIONS=[
+  ["1.18","Dec 31",["Offensive level names are now blocked"]],
   ["1.17","Dec 31",["New in the shop: effects that play when your ball drops in"]],
   ["1.16","Dec 31",["The Scores button is now a global leaderboard (website version)"]],
   ["1.15","Dec 31",["Fixed music sometimes not playing"]],
@@ -1314,9 +1315,32 @@ function createMenu(){
 }
 $("back").onclick=menu;
 /* every new level gets a name before the editor opens */
+/* level names are public, so cuss words, slurs and their disguises aren't allowed.
+   ANY words are blocked even inside a longer word; WHOLE words only on their own, so "class" and "hello" are fine */
+const inOrder=w=>w.replace(/(.)\1*/g,m=>m[0]+"{"+m.length+",}"); /* also matches stretched spellings */
+const ANY=new RegExp("fuck|phuck|shit|bitch|biatch|cunt|nigger|nigga|faggot|asshole|dickhead|pussy|penis|vagina|porn|whore|slut|bastard|wank|jizz|blowjob|dildo".split("|").map(inOrder).join("|"));
+const WHOLE=new RegExp("^("+"ass|arse|azz|damn|dammit|goddamn|hell|crap|crappy|piss|dick|cock|cum|tit|titty|titties|boob|boobies|sex|sexy|hoe|fag|fuk|fukin|fck|fcking|sht|btch|stfu|wtf|kys|kkk|nazi|hitler|rape|raped|rapist|retard|douche|prick|twat|bollock|bugger|dih|puh|clih".split("|").map(inOrder).join("|")+")(s|es|ed|ing)?$");
+const LEET={0:"o",1:"i",3:"e",4:"a",5:"s",7:"t",8:"b","@":"a","$":"s","!":"i","|":"i","+":"t"};
+function rude(name){
+  const words=[];let letters="";
+  const flush=()=>{if(letters)words.push(letters);letters=""};
+  for(let t of String(name).normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().split(/[^a-z0-9@$!|+*]+/)){
+    t=t.replace(/!+$/,"");if(!t)continue;
+    if(t.length===1&&/[a-z@$*]/.test(t)){letters+=t;continue} /* s p a c e d  o u t */
+    flush();words.push(t);
+  }
+  flush();
+  return words.some(w=>{
+    if(!/[a-z]/.test(w))return false; /* plain numbers are just numbers */
+    const forms=[w.replace(/[^a-z*]/g,""),w.replace(/[013578@$!|+4]/g,c=>LEET[c])];
+    return forms.some(f=>[..."aeiou"].some(v=>{const x=f.replaceAll("*",v);return WHOLE.test(x)||ANY.test(x.replaceAll("mishit",""))}));
+  });
+}
+const safeName=name=>rude(name)?"Unnamed hole":name;
+const BAD_NAME="That name isn't allowed. Try another one.";
 function newLevel(make,back){
   const i=document.createElement("input");i.maxLength=24;i.placeholder="Level name";i.setAttribute("aria-label","Level name");
-  const go=()=>{const name=i.value.trim();if(!name){$("op").textContent="Type a name first.";i.focus();return}make({...blank(),name})};
+  const go=()=>{const name=i.value.trim();if(!name){$("op").textContent="Type a name first.";i.focus();return}if(rude(name)){$("op").textContent=BAD_NAME;i.focus();return}make({...blank(),name})};
   i.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();go()}};
   panel("Name your level","You can change it later in Level settings.",[i,["Create",go],["Cancel",back]]);i.focus();
 }
@@ -1373,6 +1397,7 @@ function markBeaten(){
   if(saved&&proof(saved)===draft.beaten){saved.beaten=draft.beaten;store("golfLevels",levels)}
 }
 async function publish(level,back){
+  if(rude(level.name))return panel("Change the name",BAD_NAME+" You can rename it in Level settings.",[["Back",back]]);
   if(SUPA&&!session)return panel("Sign in to publish","You need an account to publish levels. Signing in reloads the game, so save your level first. Creating a new account keeps your saved levels.",[["Create account",()=>account(true)],["Sign in",()=>account(false)],["Back",back]]);
   if(!beaten(level))return panel("Beat it first",`Finish your own course in par ${level.par} or under before you can publish it.`,[["Play it now",()=>{edit(level===draft?draft:copy(level));test()}],["Back",back]]);
   panel("Publishing","One moment...",[["Cancel",back]]);const id=panelId,done=(t,x)=>{if(id===panelId)panel(t,x,[["OK",back]])};
@@ -1639,7 +1664,7 @@ function setSize(n){
 function settings_(){
   const i=document.createElement("input");i.maxLength=24;i.value=draft.name;i.setAttribute("aria-label","Level name");
   const p=document.createElement("select");p.setAttribute("aria-label","Par");for(let n=1;n<=9;n++)p.add(new Option("Par "+n,n));p.value=draft.par;
-  i.oninput=()=>draft.name=i.value;p.onchange=()=>draft.par=+p.value;
+  const kept=safeName(draft.name);i.oninput=()=>{const bad=rude(i.value);draft.name=bad?kept:i.value;$("op").textContent=bad?BAD_NAME:""};p.onchange=()=>draft.par=+p.value;
   const z=document.createElement("select");z.setAttribute("aria-label","Level size");["Normal size","Large size","Huge size"].forEach((n,k)=>z.add(new Option(n,k)));z.value=draft.size||0;z.onchange=()=>setSize(+z.value);
   const w=document.createElement("div");w.className="grounds";
   GROUNDS.forEach(([n,a,b],k)=>{const c=btn("",()=>{if((draft.ground||0)===k)return;snap();draft.ground=k;for(const x of w.children)x.setAttribute("aria-pressed",x===c);toolbar()});
@@ -1658,7 +1683,7 @@ function settings_(){
   panel("Level settings","Name, par, size, song and colors."+(prof.music?"":" Music is off, so turn it on in Settings to hear songs."),[i,p,z,m,w,swatches("Walls","wallColor",WALL_COLORS,2),swatches("Bumpers","bumperColor",BUMPER_COLORS,1),["Done",()=>$("over").hidden=true]]);
 }
 function pauseMenu(){
-  panel("Paused",draft.name,[["Keep editing",()=>$("over").hidden=true],["Save",save],["Share",share],["New level",()=>newLevel(l=>{snap();draft=l;sel=grab=null;$("over").hidden=true;toolbar()},pauseMenu)],["Exit to menu",confirmMenu]]);
+  panel("Paused",safeName(draft.name),[["Keep editing",()=>$("over").hidden=true],["Save",save],["Share",share],["New level",()=>newLevel(l=>{snap();draft=l;sel=grab=null;$("over").hidden=true;toolbar()},pauseMenu)],["Exit to menu",confirmMenu]]);
 }
 function toolbar(){
   const top=(icon,label,fn,off)=>{const b=btn("",fn);b.innerHTML=`<svg viewBox="0 0 40 40" aria-hidden="true">${EICON[icon]}</svg>`;b.setAttribute("aria-label",label);b.title=label;b.disabled=!!off;return b};
@@ -1723,7 +1748,7 @@ function clean(o){
   const size=SIZES[o.size]?o.size:0,[lw,lh]=SIZES[size];
   const pt=a=>{if(!Array.isArray(a)||a.length!==2)throw 0;return[n(a[0],19,lw-19),n(a[1],19,lh-19)]};
   if(!Array.isArray(o.movers)||o.movers.length>20)throw 0;
-  return{id:Date.now()+Math.random(),name:String(o.name).slice(0,24),par:Math.round(n(o.par,1,9)),tee:pt(o.tee),cup:pt(o.cup),
+  return{id:Date.now()+Math.random(),name:safeName(String(o.name).slice(0,24)),par:Math.round(n(o.par,1,9)),tee:pt(o.tee),cup:pt(o.cup),
     ground:GROUNDS[o.ground]?o.ground:0,wallColor:WALL_COLORS[o.wallColor]?o.wallColor:0,bumperColor:BUMPER_COLORS[o.bumperColor]?o.bumperColor:0,song:o.song==="none"||Object.hasOwn(TUNES,o.song)?o.song:"course",size,lava:list(o.lava||[],4),blocks:list(o.blocks||[],5),ice:list(o.ice||[],4),decor:list(o.decor||[],4),walls:list(o.walls,4),sand:list(o.sand,4),water:list(o.water,4),slopes:list(o.slopes,6),bumpers:list(o.bumpers,3),
     movers:o.movers.map(m=>({x:n(m.x,0,lw),y:n(m.y,0,lh),w:n(m.w,10,200),amp:n(m.amp,0,150),speed:n(m.speed,0,5),v:m.v===true}))};
 }
@@ -1744,13 +1769,13 @@ function row(level,author,actions,owner){
   const t=document.createElement("span");t.className="lvtext";
   const add=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;t.append(e)};
   const [hazards,extras]=counts(level);
-  add("strong",level.name);add("em","By "+author);add("span",`${level.size?["","Large · ","Huge · "][level.size]:""}Par ${level.par} · ${hazards} ${hazards===1?"hazard":"hazards"} · ${extras} ${extras===1?"obstacle":"obstacles"}${ONLINE&&list.title==="My levels"&&beaten(level)?" · beaten":""}`);
+  add("strong",safeName(level.name));add("em","By "+author);add("span",`${level.size?["","Large · ","Huge · "][level.size]:""}Par ${level.par} · ${hazards} ${hazards===1?"hazard":"hazards"} · ${extras} ${extras===1?"obstacle":"obstacles"}${ONLINE&&list.title==="My levels"&&beaten(level)?" · beaten":""}`);
   const view=document.createElement("span");view.className="view";view.textContent="View";
   r.append(badge(level.par),t,view);return r;
 }
 function levelPage(v){
   viewing=v;const {level,author,actions}=v,[hazards,extras]=counts(level);
-  show("level");$("info").textContent="";$("lname").textContent=level.name;$("lby").textContent="By "+author;
+  show("level");$("info").textContent="";$("lname").textContent=safeName(level.name);$("lby").textContent="By "+author;
   if(SUPA&&session&&v.owner){const b=btn("By "+author+" · View profile",()=>viewProfile(v.owner,()=>$("over").hidden=true));$("lby").replaceChildren(b)}
   $("ldiff").replaceChildren(badge(level.par));
   $("lstats").replaceChildren(...[["Par",level.par],["Size",["Standard","Large","Huge"][level.size||0]],["Hazards",hazards],["Obstacles",extras]].flatMap(([k,x])=>{const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=k;dd.textContent=x;return[dt,dd]}));
