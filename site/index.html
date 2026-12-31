@@ -341,8 +341,14 @@ body:not(.still) #over:not([hidden]) #panel{animation:popin .25s cubic-bezier(.3
 #panel .flist p{padding:14px;border:2px dashed #ffffff70;border-radius:12px;text-align:center}
 #panel .flist div{gap:8px;padding:8px;background:#fff;color:#10245c;border:3px solid #10245c;border-radius:13px;box-shadow:0 4px 0 #061b4a80}
 #panel .flist div.ask{background:#fff3b8}#panel .flist div.sent{background:#dde7fb}
+#panel .ltabs{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+#panel .flist .rank{cursor:pointer}#panel .flist .rank.me{background:#fff3b8}
+#panel .flist .rank b{flex:none;min-width:24px;text-align:center;font-size:16px}
+#panel .flist .rank.top1 b{color:#c98a00}#panel .flist .rank.top2 b{color:#6b7694}#panel .flist .rank.top3 b{color:#a5561c}
+#panel .flist .rank output{flex:none;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+#panel .flist .rank small::before{content:none}
 #panel .flist canvas,#panel .flist i{flex:none;width:38px;height:38px;border-radius:50%}
-#panel .flist canvas{background:#cfe4ff;border:2px solid #10245c;box-sizing:border-box}
+#panel .flist canvas{background:#cfe4ff;border:2px solid #10245c;box-sizing:border-box;box-shadow:none}
 #panel .flist i{display:flex;align-items:center;justify-content:center;background:#10245c;color:#fff;font-style:normal;font-weight:700;font-size:18px}
 #panel .flist strong,#panel .flist small,#panel .flist em{display:block;overflow:hidden;text-overflow:ellipsis}
 #panel .flist strong{font-size:16px}
@@ -1069,6 +1075,7 @@ function lobby(){
 }
 /* newest first: add an entry here with every update, the top one is the version shown on the menu */
 const VERSIONS=[
+  ["1.16","Dec 31",["The Scores button is now a global leaderboard (website version)"]],
   ["1.15","Dec 31",["Fixed music sometimes not playing"]],
   ["1.14","Dec 30",["One art style everywhere: flat colors, no gradients"]],
   ["1.13","Dec 30",["Pop-ups, My ball and the editor tray now match the blue friends screen"]],
@@ -1264,7 +1271,7 @@ holes:'<ellipse cx="20" cy="32" rx="16" ry="6" fill="#2e8b3d"/><ellipse cx="17" 
 scores:'<path d="M14 16h12v21H14z" fill="#35e0e6"/><path d="M2 23h12v14H2zM26 27h12v10H26z" fill="#23b8c4"/><path d="M15 3h10v4c0 7-10 7-10 0z" fill="#ffd23f"/>'};
 function createMenu(){
   show("hub");$("info").textContent="";$("hubcoins").textContent="● "+prof.coins;
-  $("tiles").replaceChildren(...[["create","Create",startCreate],["saved","Saved",myLevels],ONLINE&&["online","Online",online],SUPA&&["multi","Multiplayer",multiplayer],["daily","Daily",daily],["scores","Scores",scores]].filter(Boolean).map(([art,label,fn])=>{
+  $("tiles").replaceChildren(...[["create","Create",startCreate],["saved","Saved",myLevels],ONLINE&&["online","Online",online],SUPA&&["multi","Multiplayer",multiplayer],["daily","Daily",daily],["scores",SUPA?"Leaderboard":"Scores",SUPA?leaderboard:scores]].filter(Boolean).map(([art,label,fn])=>{
     const b=btn("",fn);b.className="tile";b.innerHTML=`<svg viewBox="0 0 40 40" aria-hidden="true">${ART[art]||`<g fill="#ffd23f" stroke="#10245c" stroke-width="2.5" stroke-linejoin="round">${ICON.friends}</g>`}</svg>`;b.append(label);return b}));
 }
 $("back").onclick=menu;
@@ -1284,10 +1291,34 @@ function pickHole(){
   HOLES.forEach((h,i)=>w.append(btn(`${i+1}. ${h.name}`,()=>playCourse([{...h,practice:i+1}]))));
   panel("Holes","Practice any hole. No coins here.",[w,["Back",close]]);
 }
+/* everyone's best, from the database; without one (or for your own holes) you get your own scores */
+const BOARDS=[["all","All 18"],["front","Front 9"],["back","Back 9"],["aces","Holes in one"]];
+let boardKind="all";
+async function leaderboard(){
+  const tabs=document.createElement("div");tabs.className="ltabs";
+  tabs.append(...BOARDS.map(([k,n])=>{const b=btn(n,()=>{boardKind=k;leaderboard()});b.className=k===boardKind?"inv":"";b.setAttribute("aria-pressed",k===boardKind);return b}));
+  const list=document.createElement("div");list.className="flist";
+  const say=text=>{const e=document.createElement("p");e.textContent=text;list.replaceChildren(e)};say("Loading...");
+  const note=boardKind==="aces"?"Most holes in one.":"Fewest strokes wins.";
+  panel("Leaderboard",note+(session?"":" Sign in to get on the board."),[tabs,list,["My scores",scores],["Back",close]]);
+  const at=panelId;
+  try{
+    await shareProfile();
+    const rows=await rpc("golf_leaderboard",{p_kind:boardKind},session?await token():undefined);if(!onPanel(at))return;
+    if(!rows.length)return say("Nobody is on this board yet.");
+    list.replaceChildren(...rows.map(x=>{
+      const r=document.createElement("div"),place=document.createElement("b"),c=document.createElement("canvas"),score=document.createElement("output"),small=document.createElement("small");
+      r.className="rank"+(x.me?" me":"")+(x.place<4?" top"+x.place:"");place.textContent=x.place;
+      c.width=c.height=80;ballArt(c,BALLS[x.ball]?x.ball:"White");c.setAttribute("aria-hidden","true");
+      small.textContent=x.me?"You":"";score.textContent=x.score;r.append(place,c,who(x.name,small),score);
+      if(session){r.tabIndex=0;r.setAttribute("role","button");const open=()=>viewProfile(x.id,leaderboard);r.onclick=open;r.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();open()}}}
+      return r}));
+  }catch(e){if(onPanel(at))say(why(e))}
+}
 function scores(){
   const w=document.createElement("div");w.className="holes";
   HOLES.forEach((h,i)=>{const d=document.createElement("div");d.textContent=`Hole ${i+1}: ${prof.bests[i]??"-"}`;w.append(d)});
-  panel("Scores",bestText(),[w,["Back",close]]);
+  panel("My scores",bestText(),[w,["Back",SUPA?leaderboard:close]]);
 }
 /* online levels: each person writes only their own document, levels/<their id> */
 const cloud=(async()=>{try{const [db,user]=await Promise.all([window.claude?.use?.("db"),window.claude?.use?.("user")]);return db&&user?{db,user}:null}catch(e){return null}})();

@@ -1,4 +1,4 @@
--- Pocket Nine Golf: multiplayer, friends, online status and invites. Run once in Supabase: SQL Editor, paste, Run.
+-- Pocket Nine Golf: multiplayer, friends, online status, invites and the leaderboard. Run in Supabase: SQL Editor, paste, Run.
 -- Safe to run again.
 -- Pocket Nine Golf multiplayer. Run once in Supabase: SQL Editor, paste, Run.
 create table if not exists public.lobbies (
@@ -253,5 +253,30 @@ $$;
 revoke all on function public.golf_is_friend(uuid, uuid), public.golf_ping(),
   public.golf_invite(uuid, uuid, uuid), public.golf_dismiss(uuid) from public, anon, authenticated;
 grant execute on function public.golf_ping(), public.golf_invite(uuid, uuid, uuid), public.golf_dismiss(uuid) to authenticated;
+
+notify pgrst, 'reload schema';
+-- global leaderboard: the best 50 signed-in players, plus your own place. Anyone may look.
+create or replace function public.golf_leaderboard(p_kind text) returns json
+language plpgsql security definer set search_path = public as $$
+declare out json;
+begin
+  if p_kind not in ('all', 'front', 'back', 'aces') then raise exception 'No such leaderboard.'; end if;
+  with s as (
+    select user_id, name, stats ->> 'ball' as ball,
+      case when stats ->> p_kind ~ '^[0-9]{1,6}$' then (stats ->> p_kind)::int end as v
+    from profiles),
+  r as (
+    select *, rank() over (order by case when p_kind = 'aces' then -v else v end) as place,
+      row_number() over (order by case when p_kind = 'aces' then -v else v end, name) as n
+    from s
+    where v >= case p_kind when 'all' then 18 when 'aces' then 1 else 9 end)
+  select coalesce(json_agg(json_build_object('id', user_id, 'name', name, 'ball', ball, 'score', v,
+      'place', place, 'me', coalesce(user_id = auth.uid(), false)) order by n), '[]')
+    into out from r where n <= 50 or user_id = auth.uid();
+  return out;
+end $$;
+
+revoke all on function public.golf_leaderboard(text) from public;
+grant execute on function public.golf_leaderboard(text) to anon, authenticated;
 
 notify pgrst, 'reload schema';
