@@ -515,7 +515,8 @@ let st={hole:0,strokes:0,scores:[],x:200,y:510,best:null},ball,last,moving=false
 try{st.best=JSON.parse(localStorage.getItem("golfBest"))}catch(e){}
 function beep(f,d,type="sine",vol=.08){if(!prof.sound)return;try{ac=ac||new AudioContext();const o=ac.createOscillator(),n=ac.createGain();o.type=type;o.frequency.value=f;n.gain.setValueAtTime(vol,ac.currentTime);n.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(n).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
 /* every sound is made here with Web Audio, so there are no files to load */
-const audio=()=>{ac=ac||new AudioContext();if(ac.state==="suspended"&&!document.hidden)ac.resume();return ac};
+const audio=()=>{ac=ac||new AudioContext();/* not just "suspended": iPhones say "interrupted" after a call, a lock or switching apps */
+  if(ac.state!=="running"&&ac.state!=="closed"&&!document.hidden)ac.resume()?.catch(()=>{});return ac};
 /* one note that can start later and slide in pitch */
 function note(f,d,{type="sine",vol=.08,at=0,to=0,out}={}){
   const c=audio(),o=c.createOscillator(),n=c.createGain(),t0=c.currentTime+at;
@@ -603,12 +604,24 @@ function playMusic(){
     nextAt+=T.step;beatAt++;
   }
 }
-/* browsers only allow sound after a tap or key press */
-const wake=()=>{if(prof.sound||prof.music)try{audio()}catch(e){}};
-addEventListener("pointerdown",wake,true);addEventListener("keydown",wake,true);
+/* browsers only allow sound after a tap or key press. On touch screens that means lifting your finger, not putting it down */
+let heard=-1,frozenFor=0;
+const wake=()=>{
+  if(!(prof.sound||prof.music)||document.hidden)return;
+  try{
+    /* a closed engine, or one whose clock has stopped, never comes back: start a new one */
+    if(ac&&(ac.state==="closed"||frozenFor>20)){if(ac.state!=="closed")ac.close()?.catch(()=>{});ac=band=hiss=null;song="";heard=-1;frozenFor=0}
+    audio();
+  }catch(e){}
+};
+for(const t of ["pointerdown","pointerup","touchend","click","keydown"])addEventListener(t,wake,true);
 addEventListener("click",e=>{if(e.target.closest?.("button"))sfx("click")},true);
-document.addEventListener("visibilitychange",()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
-setInterval(()=>{try{playMusic()}catch(e){}},90);
+document.addEventListener("visibilitychange",()=>{if(!ac)return;if(document.hidden)ac.suspend()?.catch(()=>{});else try{audio()}catch(e){}});
+addEventListener("pageshow",()=>{if(ac)try{audio()}catch(e){}});
+setInterval(()=>{
+  if(ac){const running=ac.state==="running"&&!document.hidden;frozenFor=running&&ac.currentTime===heard?frozenFor+1:0;heard=ac.currentTime}
+  try{playMusic()}catch(e){}
+},90);
 const par=n=>course.slice(0,n).reduce((a,h)=>a+h.par,0);
 const rel=n=>n===0?"even":n>0?"+"+n:""+n;
 const store=(k,v)=>{if(frozen)return true;try{localStorage.setItem(k,JSON.stringify(v));changed(k);return true}catch(e){return false}};
@@ -1056,6 +1069,7 @@ function lobby(){
 }
 /* newest first: add an entry here with every update, the top one is the version shown on the menu */
 const VERSIONS=[
+  ["1.15","Dec 31",["Fixed music sometimes not playing"]],
   ["1.14","Dec 30",["One art style everywhere: flat colors, no gradients"]],
   ["1.13","Dec 30",["Pop-ups, My ball and the editor tray now match the blue friends screen"]],
   ["1.12","Dec 30",["The main menu shows how many players are online (website version)"]],
