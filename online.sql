@@ -255,6 +255,14 @@ revoke all on function public.golf_is_friend(uuid, uuid), public.golf_ping(),
 grant execute on function public.golf_ping(), public.golf_invite(uuid, uuid, uuid), public.golf_dismiss(uuid) to authenticated;
 
 notify pgrst, 'reload schema';
+-- accounts the owner has banned (filled by owner.sql)
+create table if not exists public.banned (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  at timestamptz not null default now()
+);
+alter table public.banned enable row level security;
+revoke all on public.banned from anon, authenticated;
+
 -- global leaderboard: the best 50 signed-in players, plus your own place. Anyone may look.
 create or replace function public.golf_leaderboard(p_kind text) returns json
 language plpgsql security definer set search_path = public as $$
@@ -264,7 +272,7 @@ begin
   with s as (
     select user_id, name, stats ->> 'ball' as ball,
       case when stats ->> p_kind ~ '^[0-9]{1,6}$' then (stats ->> p_kind)::int end as v
-    from profiles),
+    from profiles p where not exists (select 1 from banned b where b.user_id = p.user_id)),
   r as (
     select *, rank() over (order by case when p_kind = 'aces' then -v else v end) as place,
       row_number() over (order by case when p_kind = 'aces' then -v else v end, name) as n

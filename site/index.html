@@ -858,7 +858,7 @@ function multiplayer(){
     if(join&&c.length!==5)return $("op").textContent="Lobby codes are 5 letters and numbers.";
     write("golfNick",n);const id=panelId;$("op").textContent=join?"Joining...":"Creating a lobby...";
     try{
-      const got=await rpc(join?"golf_join":"golf_create",join?{p_code:c,p_name:n}:{p_name:n});
+      const got=await rpc(join?"golf_join":"golf_create",join?{p_code:c,p_name:n}:{p_name:n},await bearer());
       if(id!==panelId||$("over").hidden)return void rpc("golf_leave",{p_id:got.id,p_secret:got.secret}).catch(()=>{});
       newSeat(got);lobbyRoom();
     }catch(e){if(id===panelId)$("op").textContent=why(e)}
@@ -898,8 +898,13 @@ async function viewProfile(id,done){
       b.disabled=true;try{await social("golf_friend",{p_username:c.name,p_action:action});viewProfile(id,done)}catch(e){$("op").textContent=why(e)}}];
     const [note,actions]={me:["This is you.",[]],friends:["You're friends.",[act("Remove friend","remove")]],sent:["Friend request sent.",[act("Cancel request","remove")]],
       received:["They sent you a friend request.",[act("Accept","accept"),act("Decline","remove")]],none:["",[act("Add friend","add")]]}[c.relation];
+    const mod=[];
+    if(owner&&c.relation!=="me"){
+      const is=await social("golf_admin_is_banned",{p_user:id});if(!onPanel(at))return;
+      mod.push(is?["Unban player",async b=>{b.disabled=true;try{await social("golf_admin_ban",{p_user:id,p_ban:false});viewProfile(id,done)}catch(e){$("op").textContent=why(e)}}]:["Ban player",()=>banPlayer(id,c.name,done)]);
+    }
     const theirs=c.levels?[[`See levels (${c.levels})`,()=>playerLevels(id,c.name,()=>viewProfile(id,done))]]:[];
-    panel("Profile",note,[playerCard(c.name,c.stats,c.levels),...theirs,...actions,["Back",done]]);
+    panel("Profile",note,[playerCard(c.name,c.stats,c.levels),...theirs,...actions,...mod,["Back",done]]);
   }catch(e){if(onPanel(at))$("op").textContent=why(e)}
 }
 async function friends(note){
@@ -946,7 +951,7 @@ async function ping(){
   if(!SUPA||!session||document.hidden||pinging)return;
   pinging=true;const me=session.uid;
   try{
-    await shareProfile();
+    await shareProfile();await askOwner();
     const d=await social("golf_ping");
     if(session?.uid===me){
       onlineIds=new Set(d.online);paint();
@@ -976,7 +981,7 @@ async function invite(f,b){
     M??=read("golfMatch");
     if(M)try{M.state=await rpc("golf_sync",{...seat(),p_scores:M.scores})}catch(e){if(!lost(e))throw e;dropMatch()}
     if(M?.state?.started)throw new Error("Finish or leave your current match first.");
-    if(!M)newSeat(await rpc("golf_create",{p_name:read("golfNick")||session.username}));
+    if(!M)newSeat(await rpc("golf_create",{p_name:read("golfNick")||session.username},await bearer()));
     await social("golf_invite",{p_to:f.id,p_player:M.id,p_secret:M.secret});
     if(onPanel(at))lobbyRoom(`Invite sent to ${f.name}.`);
   }catch(e){if(onPanel(at))$("op").textContent=why(e);b.disabled=false}
@@ -1009,7 +1014,7 @@ $("ino").onclick=answered;
 $("ijoin").onclick=async()=>{
   const v=answered();if(!v)return;
   try{
-    const got=await rpc("golf_join",{p_code:v.code,p_name:read("golfNick")||session.username});
+    const got=await rpc("golf_join",{p_code:v.code,p_name:read("golfNick")||session.username},await bearer());
     M??=read("golfMatch");if(M){rpc("golf_leave",seat()).catch(()=>{});dropMatch()}
     menu();$("over").hidden=true;newSeat(got);createMenu();lobbyRoom();
   }catch(e){panel("Couldn't join",why(e),[["OK",close]])}
@@ -1076,6 +1081,7 @@ function lobby(){
 }
 /* newest first: add an entry here with every update, the top one is the version shown on the menu */
 const VERSIONS=[
+  ["1.19","Dec 31",["Moderation tools for the game owner"]],
   ["1.18","Dec 31",["Offensive level names are now blocked"]],
   ["1.17","Dec 31",["New in the shop: effects that play when your ball drops in"]],
   ["1.16","Dec 31",["The Scores button is now a global leaderboard (website version)"]],
@@ -1217,7 +1223,7 @@ function stock(){
 $("kshop").onclick=shop;$("sback").onclick=ballShop;$("sprev").onclick=()=>shopTurn(shopPage-1);$("snext").onclick=()=>shopTurn(shopPage+1);
 function profile(){
   const i=document.createElement("input");i.maxLength=16;i.value=prof.name;i.setAttribute("aria-label","Player name");
-  if(SUPA&&session){shareProfile();return panel("Profile",read("golfSync")?.dirty?"Saving your latest progress...":"Progress saved to your account.",[playerCard(session.username,myStats()),["My published levels",()=>playerLevels(session.uid,session.username,profile)],["Friends",()=>friends()],["Sign out",()=>signOut()],["Close",close]])}
+  if(SUPA&&session){shareProfile();return panel("Profile",read("golfSync")?.dirty?"Saving your latest progress...":"Progress saved to your account.",[playerCard(session.username,myStats()),["My published levels",()=>playerLevels(session.uid,session.username,profile)],["Friends",()=>friends()],...(owner?[["Owner tools",ownerTools]]:[]),["Sign out",()=>signOut()],["Close",close]])}
   panel("Profile",bestText(),[i,["Save name",()=>{prof.name=i.value.trim()||"Player";saveProf();close()}],...(SUPA?[["Sign in",()=>account(false)],["Create account",()=>account(true)]]:[])]);
 }
 function stats(){
@@ -1409,7 +1415,7 @@ async function publish(level,back){
       await api("/rest/v1/levels",{method:"POST",token:await token(),prefer:"return=minimal",body:{name,author:session.username,data,owner:session.uid}});
       (prof.sent??={})[level.id]=mark;saveProf();
       done("Published","Anyone with this game file can now play it under Online levels.");
-    }catch(e){done("Didn't publish","Couldn't reach online levels. Check your internet and try again.")}
+    }catch(e){done("Didn't publish",/banned/.test(e.message)?e.message:"Couldn't reach online levels. Check your internet and try again.")}
     return;
   }
   const c=await soon(cloud).catch(()=>null),uid=c&&await c.user.id();
@@ -1422,12 +1428,59 @@ async function publish(level,back){
     done("Published","People who can open this game can now play it under Online levels.");
   }catch(e){done("Didn't publish",e.code==="invalid_argument"||e.code==="not_granted"?"You can play online levels, but your access doesn't allow publishing.":"Couldn't reach online levels. Try again in a moment.")}
 }
+/* owner powers. The database checks every one of them: this only decides which buttons to draw */
+let owner=false,ownerAsked="";
+const bearer=async()=>session?token().catch(()=>undefined):undefined;
+async function askOwner(){
+  if(!session||ownerAsked===session.uid)return;
+  try{owner=(await social("golf_is_owner"))===true;ownerAsked=session.uid}catch(e){}
+}
+function renameLevel(e,again){
+  const i=document.createElement("input");i.maxLength=24;i.value=e.level.name;i.setAttribute("aria-label","New level name");
+  const shut=()=>$("over").hidden=true;
+  const save=async()=>{
+    const name=i.value.trim();
+    if(!name||rude(name))return $("op").textContent=name?BAD_NAME:"Type a name first.";
+    const at=panelId;
+    try{await social("golf_admin_rename_level",{p_id:e.id,p_name:name});if(onPanel(at)){shut();again()}}catch(x){if(onPanel(at))$("op").textContent=why(x)}
+  };
+  i.onkeydown=k=>{if(k.key==="Enter"){k.preventDefault();save()}};
+  panel("Rename level","",[i,["Save",save],["Cancel",shut]]);
+}
+function banPlayer(id,name,done){
+  const act=(label,drop)=>[label,async b=>{
+    b.disabled=true;const at=panelId;
+    try{await social("golf_admin_ban",{p_user:id,p_ban:true,p_delete_levels:drop});if(onPanel(at))viewProfile(id,done)}catch(x){if(onPanel(at))$("op").textContent=why(x);b.disabled=false}
+  }];
+  panel("Ban "+name+"?","They won't be able to publish, play multiplayer or show on the leaderboard.",[act("Ban",false),act("Ban and delete their levels",true),["Cancel",()=>viewProfile(id,done)]]);
+}
+async function ownerTools(){
+  const i=document.createElement("input");i.maxLength=16;i.placeholder="Player's username";i.setAttribute("aria-label","Player's username");i.autocapitalize="none";
+  const list=document.createElement("div");list.className="flist";
+  const find=async()=>{
+    const at=panelId;
+    try{const id=await social("golf_admin_find",{p_username:i.value});if(onPanel(at))viewProfile(id,ownerTools)}catch(x){if(onPanel(at))$("op").textContent=why(x)}
+  };
+  i.onkeydown=k=>{if(k.key==="Enter"){k.preventDefault();find()}};
+  panel("Owner tools","Find a player to ban. Delete and rename are on each online level.",[i,["Find player",find],list,["Back",profile]]);const at=panelId;
+  try{
+    const banned=await social("golf_admin_banned");if(!onPanel(at))return;
+    const h=document.createElement("h3");h.textContent=`Banned players (${banned.length})`;
+    list.replaceChildren(h,...banned.map(x=>{
+      const r=document.createElement("div"),face=document.createElement("i");face.textContent=x.name[0].toUpperCase();
+      r.append(face,who(x.name,document.createElement("em")),btn("Unban",async b=>{b.disabled=true;try{await social("golf_admin_ban",{p_user:x.id,p_ban:false});if(onPanel(at))ownerTools()}catch(e){$("op").textContent=why(e)}}));return r}));
+  }catch(x){if(onPanel(at))$("op").textContent=why(x)}
+}
 function publishedRows(found,again){
   const all=[];
   for(const x of found)try{all.push({id:+x.id,owner:x.owner,author:String(x.author).slice(0,16),level:clean(JSON.parse(x.data))})}catch(e){}
   return all.map(e=>()=>{
     const actions=[["Play",()=>playCourse([copy(e.level)])],["Save",b=>{levels.push(copy(e.level));store("golfLevels",levels);b.textContent="Saved";b.disabled=true}]];
-    if(session&&e.owner===session.uid)actions.push(["Delete",async b=>{
+    if(owner)actions.push(["Rename",()=>renameLevel(e,again)],["Delete",async b=>{
+      if(b.textContent!=="Sure?"){b.textContent="Sure?";return}
+      try{await social("golf_admin_delete_level",{p_id:e.id});if(b.isConnected)again()}catch(err){b.textContent="Failed"}
+    }]);
+    else if(session&&e.owner===session.uid)actions.push(["Delete",async b=>{
       if(b.textContent!=="Sure?"){b.textContent="Sure?";return}
       try{const gone=await api("/rest/v1/levels?id=eq."+e.id,{method:"DELETE",token:await token(),prefer:"return=representation"});if(!gone?.length)throw new Error("not deleted");delete prof.sent;saveProf();if(b.isConnected)again()}catch(err){b.textContent="Failed"}
     }]);
