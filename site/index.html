@@ -132,6 +132,10 @@ input,select,textarea{font:14px Inter,system-ui,sans-serif;background:var(--card
 .flist h3{margin:6px 0 0;font-size:13px}.flist p{margin:0;font-size:13px}
 .flist div{display:flex;align-items:center;gap:6px}.flist span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #panel .flist button{padding:5px 10px;font-size:13px}
+.flist [hidden]{display:none}.flist small{font-size:11px;opacity:.65}.flist small::before{content:"\25CF ";}.flist .on small{color:#178a2e;opacity:1;font-weight:700}
+#invite{position:fixed;z-index:6;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 10px);width:min(330px,calc(100% - 32px));box-sizing:border-box;display:flex;flex-wrap:wrap;gap:8px;padding:12px;border-radius:14px;background:#10245c;color:#fff;border:3px solid #fff;box-shadow:0 8px 20px #0007;font-family:Fredoka,system-ui,sans-serif;text-align:center}
+#invite[hidden]{display:none}#invite p{width:100%;margin:0;font-weight:700}#inote{font-size:12px;opacity:.85}#inote:empty{display:none}
+#invite button{flex:1;border:0;border-radius:20px;padding:8px;font:inherit;font-weight:700;cursor:pointer;background:#fff;color:#10245c}#invite #ijoin{background:#5cc51f;color:#fff}
 #lvl::before,#lvl::after{content:"";position:fixed;bottom:-70px;width:170px;height:130px;border-radius:50%;background:#3fae3f;border:4px solid #10245c;z-index:-1;pointer-events:none}
 #lvl::before{left:-60px}#lvl::after{right:-60px}
 #lvl button{font-family:inherit;font-weight:700;cursor:pointer}
@@ -384,6 +388,7 @@ body:not(.still) #over:not([hidden]) #panel{animation:popin .25s cubic-bezier(.3
 <div id="lacts"></div>
 </div>
 <div id="watch" hidden><span id="watchtext" role="status"></span><button type="button" id="watchshow">Show scores</button></div>
+<div id="invite" role="alert" hidden><p id="itext"></p><p id="inote"></p><button type="button" id="ijoin">Join</button><button type="button" id="ino">Not now</button></div>
 <div id="over" hidden><div id="panel"><h2 id="ot"></h2><p id="op"></p><div id="btns"></div></div></div>
 <div id="tools" hidden></div>
 <footer><span id="hint"></span><div class="row" id="acts"></div></footer>
@@ -771,7 +776,7 @@ function playMatch(){
 function leaveMatch(then){
   const args=seat();dropMatch();rpc("golf_leave",args).catch(()=>{});then();
 }
-function lobbyRoom(){
+function lobbyRoom(sent){
   const code=document.createElement("div");code.className="code";code.textContent=M.code;
   const list=document.createElement("div");list.className="board";
   const start=btn("Start match",async b=>{b.disabled=true;try{await rpc("golf_start",seat());poll()}catch(e){M.error=why(e);mpLive?.draw()}});
@@ -785,7 +790,7 @@ function lobbyRoom(){
   }};
   mpLive=live;start.hidden=true;
   const copyIt=btn("Copy code",b=>navigator.clipboard?.writeText(M.code).then(()=>b.textContent="Copied",()=>b.textContent="Couldn't copy"));
-  panel("Lobby","Friends join with this code. Up to 8 players.",[code,copyIt,list,start,["Leave lobby",()=>leaveMatch(multiplayer)]]);
+  panel("Lobby",typeof sent==="string"?sent:"Friends join with this code. Up to 8 players.",[code,copyIt,...(SUPA&&session?[["Invite friends",inviteList]]:[]),list,start,["Leave lobby",()=>leaveMatch(multiplayer)]]);
   live.draw();poll();
 }
 function multiplayer(){
@@ -801,7 +806,7 @@ function multiplayer(){
     try{
       const got=await rpc(join?"golf_join":"golf_create",join?{p_code:c,p_name:n}:{p_name:n});
       if(id!==panelId||$("over").hidden)return void rpc("golf_leave",{p_id:got.id,p_secret:got.secret}).catch(()=>{});
-      M={...got,scores:[],hole:0,strokes:0,state:null,error:""};saveMatch();lobbyRoom();
+      newSeat(got);lobbyRoom();
     }catch(e){if(id===panelId)$("op").textContent=why(e)}
   };
   code.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();enter_(true)}};
@@ -863,10 +868,11 @@ async function friends(note){
     const line=(name,...buttons)=>{const r=document.createElement("div"),t=document.createElement("span");t.textContent=name;r.append(t,...buttons);list.append(r)};
     if(d.incoming.length){title("Friend requests");for(const n of d.incoming)line(n,btn("Accept",b=>change(n,"accept",b)),btn("Decline",b=>change(n,"remove",b)))}
     title(`Friends (${d.friends.length})`);
-    for(const f of d.friends)line(f.name,btn("View",()=>viewProfile(f.id,friends)));
+    onlineIds=new Set(d.friends.filter(f=>f.online).map(f=>f.id));
+    for(const f of d.friends)list.append(friendRow(f,btn("View",()=>viewProfile(f.id,friends))));
     if(!d.friends.length){const p=document.createElement("p");p.textContent="No friends yet. Add one by username.";list.append(p)}
     if(d.outgoing.length){title("Waiting for a reply");for(const n of d.outgoing)line(n,btn("Cancel",b=>change(n,"remove",b)))}
-    panel("Friends",typeof note==="string"&&note?note:`Your username is ${session.username}.`,[i,["Add friend",b=>change(i.value.trim(),"add",b)],list,["Close",out]]);
+    panel("Friends",typeof note==="string"&&note?note:`Your username is ${session.username}.`,[i,["Add friend",b=>change(i.value.trim(),"add",b)],list,["Close",out]]);paint();ping();
   }catch(e){if(onPanel(at))$("op").textContent=why(e)}
 }
 /* show a count on the menu when someone is waiting for an answer */
@@ -875,6 +881,79 @@ async function countRequests(){
   await shareProfile();
   try{const n=(await social("golf_friends")).incoming.length;if(n!==requests){requests=n;if(mode==="menu")lobby()}}catch(e){}
 }
+/* who is online, and invitations to play: a signed-in game says hello every few seconds */
+let onlineIds=new Set(),pinging=false,asked=null;
+const passed=new Set();
+async function ping(){
+  if(!SUPA||!session||document.hidden||pinging)return;
+  pinging=true;const me=session.uid;
+  try{
+    await shareProfile();
+    const d=await social("golf_ping");
+    if(session?.uid===me){
+      onlineIds=new Set(d.online);paint();
+      if(d.requests!==requests){requests=d.requests;if(mode==="menu")lobby()}
+      showInvite(d.invites);
+    }
+  }catch(e){}
+  pinging=false;
+}
+function paint(){
+  for(const r of document.querySelectorAll("[data-friend]")){
+    const on=onlineIds.has(r.dataset.friend);r.classList.toggle("on",on);
+    r.querySelector("small").textContent=on?"Online":"Offline";r.querySelector(".inv").hidden=!on;
+  }
+}
+function friendRow(f,...buttons){
+  const r=document.createElement("div"),t=document.createElement("span"),inv=btn("Invite",b=>invite(f,b));
+  r.dataset.friend=f.id;t.textContent=f.name+" ";t.append(document.createElement("small"));inv.className="inv";r.append(t,inv,...buttons);return r;
+}
+const newSeat=got=>{M={...got,scores:[],hole:0,strokes:0,state:null,error:""};saveMatch()};
+/* invite a friend to your lobby, making one first if you need to */
+async function invite(f,b){
+  b.disabled=true;const at=panelId;
+  try{
+    M??=read("golfMatch");
+    if(M)try{M.state=await rpc("golf_sync",{...seat(),p_scores:M.scores})}catch(e){if(!lost(e))throw e;dropMatch()}
+    if(M?.state?.started)throw new Error("Finish or leave your current match first.");
+    if(!M)newSeat(await rpc("golf_create",{p_name:read("golfNick")||session.username}));
+    await social("golf_invite",{p_to:f.id,p_player:M.id,p_secret:M.secret});
+    if(onPanel(at))lobbyRoom(`Invite sent to ${f.name}.`);
+  }catch(e){if(onPanel(at))$("op").textContent=why(e);b.disabled=false}
+}
+async function inviteList(){
+  panel("Invite friends","Loading...",[["Back",()=>lobbyRoom()]]);const at=panelId;
+  try{
+    const d=await social("golf_friends");if(!onPanel(at))return;
+    const list=document.createElement("div");list.className="flist";
+    list.append(...d.friends.map(f=>friendRow(f)));
+    panel("Invite friends",d.friends.length?"Friends who are online can be invited.":"No friends yet. Add one from the Friends button on the main menu.",[list,["Back",()=>lobbyRoom()]]);
+    paint();ping();
+  }catch(e){if(onPanel(at))$("op").textContent=why(e)}
+}
+/* the little notification */
+function showInvite(list){
+  const box=$("invite"),v=list.find(x=>x.code!==M?.code&&!passed.has(x.id+x.at));
+  if(!v){box.hidden=true;asked=null;return}
+  const fresh=asked?.id!==v.id||asked.code!==v.code;asked=v;
+  $("itext").textContent=`${v.from} invited you to play!`;
+  $("inote").textContent=M?"Joining leaves your current match.":mode==="play"||mode==="edit"?"Joining leaves what you're doing now.":"";
+  if(fresh){box.hidden=false;sfx("popup")}
+}
+function answered(){
+  const v=asked;$("invite").hidden=true;asked=null;
+  if(v){passed.add(v.id+v.at);social("golf_dismiss",{p_from:v.id}).catch(()=>{})}
+  return v;
+}
+$("ino").onclick=answered;
+$("ijoin").onclick=async()=>{
+  const v=answered();if(!v)return;
+  try{
+    const got=await rpc("golf_join",{p_code:v.code,p_name:read("golfNick")||session.username});
+    M??=read("golfMatch");if(M){rpc("golf_leave",seat()).catch(()=>{});dropMatch()}
+    menu();$("over").hidden=true;newSeat(got);createMenu();lobbyRoom();
+  }catch(e){panel("Couldn't join",why(e),[["OK",close]])}
+};
 const ICON={
 play:'<path d="M9 5l22 15L9 35z"/>',
 heart:'<path d="M20 35C-6 19 8-2 20 11 32-2 46 19 20 35z"/>',
@@ -901,6 +980,7 @@ function lobby(){
 }
 /* newest first: add an entry here with every update, the top one is the version shown on the menu */
 const VERSIONS=[
+  ["1.9","Dec 30",["See which friends are online and invite them to multiplayer (website version)"]],
   ["1.8","Dec 30",["Multiplayer moved into the Creative menu"]],
   ["1.7","Dec 30",["Multiplayer: hide the wait screen after a hole and watch the others play"]],
   ["1.6","Dec 30",["Multiplayer: see other players' ghost balls, and everyone moves to the next hole together"]],
@@ -1863,6 +1943,8 @@ if(SUPA){
   session=read("golfAuth");
   if(session&&read("golfSync")?.user!==session.uid){session=null;write("golfAuth",null)} /* a sign-in that never finished */
   refresh();countRequests();
+  setInterval(ping,8000);setTimeout(ping,1500);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)ping()});
   document.addEventListener("visibilitychange",()=>{if(document.hidden){if(session&&read("golfSync")?.dirty)push()}else refresh()});
   addEventListener("online",refresh);
   let note="";try{note=sessionStorage.getItem("golfNote");sessionStorage.removeItem("golfNote")}catch(e){}
