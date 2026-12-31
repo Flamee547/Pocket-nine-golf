@@ -131,8 +131,32 @@ input,select,textarea{font:14px Inter,system-ui,sans-serif;background:var(--card
 .flist{display:flex;flex-direction:column;gap:5px;width:100%;max-height:36vh;overflow:auto;text-align:left}
 .flist h3{margin:6px 0 0;font-size:13px}.flist p{margin:0;font-size:13px}
 .flist div{display:flex;align-items:center;gap:6px}.flist span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#panel .flist button{padding:5px 10px;font-size:13px}
-.flist [hidden]{display:none}.flist small{font-size:11px;opacity:.65}.flist small::before{content:"\25CF ";}.flist .on small{color:#178a2e;opacity:1;font-weight:700}
+#panel .flist button{padding:6px 11px;font-size:13px}
+.flist [hidden]{display:none}
+/* the friends screens: a blue card with one row per player */
+#panel.social{max-width:390px;width:100%;padding:16px 14px;color:#fff;font-family:Fredoka,system-ui,sans-serif;background:linear-gradient(#1476ea,#0c3683);border:4px solid #fff;border-radius:18px;box-shadow:0 0 0 3px #10245c,0 12px 30px #0008}
+#panel.social h2{font-size:30px;text-shadow:0 3px 0 #0b1d4d}
+#panel.social p{color:#dbe8ff;font-weight:600}
+#panel.social button{font-family:inherit;font-weight:700;color:#fff;background:linear-gradient(#35a7ff,#1b72d8);border:2px solid #10245c;border-radius:10px;box-shadow:inset 0 2px 0 #fff5,0 3px 0 #061b4a;text-shadow:0 1px 0 #10245c}
+#panel.social button:active{transform:translateY(2px);box-shadow:inset 0 2px 0 #fff5,0 1px 0 #061b4a}
+#panel.social button.inv{background:linear-gradient(#8fe03a,#4aab17)}
+#panel.social button.soft{background:linear-gradient(#8d9bb8,#63718f)}
+#panel.social .fadd{display:flex;gap:8px;margin-bottom:4px}
+#panel.social .fadd input{flex:1;min-width:0;margin:0;background:#fff;color:#10245c;border:3px solid #10245c;border-radius:10px;padding:8px 10px;font:600 15px Fredoka,system-ui,sans-serif}
+#panel.social .fadd button{flex:none;width:auto;padding:6px 16px}
+.social .flist{max-height:42vh;gap:8px;padding:2px 2px 5px}
+.social .flist h3{margin:6px 0 0;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#ffe14d;text-shadow:0 1px 0 #0b1d4d}
+.social .flist p{padding:14px;border:2px dashed #ffffff70;border-radius:12px;text-align:center}
+.social .flist div{gap:8px;padding:8px;background:#fff;color:#10245c;border:3px solid #10245c;border-radius:13px;box-shadow:0 4px 0 #061b4a80}
+.social .flist div.ask{background:#fff3b8}.social .flist div.sent{background:#dde7fb}
+.social .flist canvas,.social .flist i{flex:none;width:38px;height:38px;border-radius:50%}
+.social .flist canvas{background:#cfe4ff;border:2px solid #10245c;box-sizing:border-box}
+.social .flist i{display:flex;align-items:center;justify-content:center;background:#10245c;color:#fff;font-style:normal;font-weight:700;font-size:18px}
+.social .flist strong,.social .flist small,.social .flist em{display:block;overflow:hidden;text-overflow:ellipsis}
+.social .flist strong{font-size:16px}
+.social .flist small,.social .flist em{font-size:11px;font-style:normal;font-weight:600;color:#6b7694}
+.social .flist small::before{content:"\25CF ";}.social .flist .on small{color:#178a2e}
+.social .flist .on canvas{box-shadow:0 0 0 3px #4ac52a}
 #invite{position:fixed;z-index:6;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 10px);width:min(330px,calc(100% - 32px));box-sizing:border-box;display:flex;flex-wrap:wrap;gap:8px;padding:12px;border-radius:14px;background:#10245c;color:#fff;border:3px solid #fff;box-shadow:0 8px 20px #0007;font-family:Fredoka,system-ui,sans-serif;text-align:center}
 #invite[hidden]{display:none}#invite p{width:100%;margin:0;font-weight:700}#inote{font-size:12px;opacity:.85}#inote:empty{display:none}
 #invite button{flex:1;border:0;border-radius:20px;padding:8px;font:inherit;font-weight:700;cursor:pointer;background:#fff;color:#10245c}#invite #ijoin{background:#5cc51f;color:#fff}
@@ -625,7 +649,7 @@ let panelId=0;
 function panel(title,text,buttons){
   panelId++;
   if($("over").hidden)sfx("popup");
-  $("ot").textContent=title;$("op").textContent=text;
+  $("panel").className="";$("ot").textContent=title;$("op").textContent=text;
   $("btns").replaceChildren(...buttons.map(b=>Array.isArray(b)?btn(b[0],b[1]):b));$("over").hidden=false;
 }
 function playCourse(c,test=false){fromPage=null;inMatch=false;course=c;testing=test;st.scores=[];load(0);cv.focus()}
@@ -851,7 +875,7 @@ async function viewProfile(id,done){
 async function friends(note){
   const out=()=>{$("over").hidden=true;lobby()};
   if(!session)return panel("Friends","Sign in to add friends.",[["Create account",()=>account(true)],["Sign in",()=>account(false)],["Close",out]]);
-  panel("Friends","Loading...",[["Close",out]]);const at=panelId;
+  panel("Friends","Loading...",[["Close",out]]);$("panel").className="social";const at=panelId;
   try{
     await shareProfile();
     const d=await social("golf_friends");if(!onPanel(at))return;
@@ -864,16 +888,19 @@ async function friends(note){
       catch(e){$("op").textContent=why(e);if(b)b.disabled=false}
     };
     i.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();change(i.value.trim(),"add")}};
+    const soft=(label,fn)=>{const b=btn(label,fn);b.className="soft";return b},go=(label,fn)=>{const b=btn(label,fn);b.className="inv";return b};
+    const add=document.createElement("div");add.className="fadd";add.append(i,go("Add",b=>change(i.value.trim(),"add",b)));
     const list=document.createElement("div");list.className="flist";
     const title=t=>{const h=document.createElement("h3");h.textContent=t;list.append(h)};
-    const line=(name,...buttons)=>{const r=document.createElement("div"),t=document.createElement("span");t.textContent=name;r.append(t,...buttons);list.append(r)};
-    if(d.incoming.length){title("Friend requests");for(const n of d.incoming)line(n,btn("Accept",b=>change(n,"accept",b)),btn("Decline",b=>change(n,"remove",b)))}
+    /* a request: their initial, what it is, and what you can do about it */
+    const line=(kind,label,name,...buttons)=>{const r=document.createElement("div"),face=document.createElement("i"),e=document.createElement("em");r.className=kind;face.textContent=name[0].toUpperCase();e.textContent=label;r.append(face,who(name,e),...buttons);list.append(r)};
+    if(d.incoming.length){title("Friend requests");for(const n of d.incoming)line("ask","New request",n,go("Accept",b=>change(n,"accept",b)),soft("Decline",b=>change(n,"remove",b)))}
     title(`Friends (${d.friends.length})`);
     onlineIds=new Set(d.friends.filter(f=>f.online).map(f=>f.id));
-    for(const f of d.friends)list.append(friendRow(f,btn("View",()=>viewProfile(f.id,friends))));
+    for(const f of [...d.friends].sort((a,b)=>!!b.online-!!a.online))list.append(friendRow(f,btn("View",()=>viewProfile(f.id,friends))));
     if(!d.friends.length){const p=document.createElement("p");p.textContent="No friends yet. Add one by username.";list.append(p)}
-    if(d.outgoing.length){title("Waiting for a reply");for(const n of d.outgoing)line(n,btn("Cancel",b=>change(n,"remove",b)))}
-    panel("Friends",typeof note==="string"&&note?note:`Your username is ${session.username}.`,[i,["Add friend",b=>change(i.value.trim(),"add",b)],list,["Close",out]]);paint();ping();
+    if(d.outgoing.length){title("Waiting for a reply");for(const n of d.outgoing)line("sent","Request sent",n,soft("Cancel",b=>change(n,"remove",b)))}
+    panel("Friends",typeof note==="string"&&note?note:`Your username is ${session.username}.`,[add,list,["Close",out]]);$("panel").className="social";paint();ping();
   }catch(e){if(onPanel(at))$("op").textContent=why(e)}
 }
 /* show a count on the menu when someone is waiting for an answer */
@@ -906,9 +933,11 @@ function paint(){
   }
 }
 function friendRow(f,...buttons){
-  const r=document.createElement("div"),t=document.createElement("span"),inv=btn("Invite",b=>invite(f,b));
-  r.dataset.friend=f.id;t.textContent=f.name+" ";t.append(document.createElement("small"));inv.className="inv";r.append(t,inv,...buttons);return r;
+  const r=document.createElement("div"),c=document.createElement("canvas"),inv=btn("Invite",b=>invite(f,b));
+  c.width=c.height=80;ballArt(c,BALLS[f.stats?.ball]?f.stats.ball:"White");c.setAttribute("aria-hidden","true");
+  r.dataset.friend=f.id;inv.className="inv";r.append(c,who(f.name,document.createElement("small")),inv,...buttons);return r;
 }
+function who(name,status){const t=document.createElement("span"),n=document.createElement("strong");n.textContent=name;t.append(n," ",status);return t}
 const newSeat=got=>{M={...got,scores:[],hole:0,strokes:0,state:null,error:""};saveMatch()};
 /* invite a friend to your lobby, making one first if you need to */
 async function invite(f,b){
@@ -929,7 +958,7 @@ async function inviteList(){
     const list=document.createElement("div");list.className="flist";
     list.append(...d.friends.map(f=>friendRow(f)));
     panel("Invite friends",d.friends.length?"Friends who are online can be invited.":"No friends yet. Add one from the Friends button on the main menu.",[list,["Back",()=>lobbyRoom()]]);
-    paint();ping();
+    $("panel").className="social";paint();ping();
   }catch(e){if(onPanel(at))$("op").textContent=why(e)}
 }
 /* the little notification */
@@ -981,6 +1010,7 @@ function lobby(){
 }
 /* newest first: add an entry here with every update, the top one is the version shown on the menu */
 const VERSIONS=[
+  ["1.11","Dec 30",["A clearer friends screen, with online friends first (website version)"]],
   ["1.10","Dec 30",["See the levels a player has published from their profile (website version)"]],
   ["1.9","Dec 30",["See which friends are online and invite them to multiplayer (website version)"]],
   ["1.8","Dec 30",["Multiplayer moved into the Creative menu"]],
