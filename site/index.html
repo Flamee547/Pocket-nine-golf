@@ -341,6 +341,7 @@ body:not(.still) #over:not([hidden]) #panel{animation:popin .25s cubic-bezier(.3
 #panel .flist p{padding:14px;border:2px dashed #ffffff70;border-radius:12px;text-align:center}
 #panel .flist div{gap:8px;padding:8px;background:#fff;color:#10245c;border:3px solid #10245c;border-radius:13px;box-shadow:0 4px 0 #061b4a80}
 #panel .flist div.ask{background:#fff3b8}#panel .flist div.sent{background:#dde7fb}
+#panel .sinkview{width:150px;height:150px;align-self:center;background:#46ab41;border:3px solid #10245c;border-radius:14px;box-shadow:none;cursor:default}
 #panel .ltabs{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
 #panel .flist .rank{cursor:pointer}#panel .flist .rank.me{background:#fff3b8}
 #panel .flist .rank b{flex:none;min-width:24px;text-align:center;font-size:16px}
@@ -508,7 +509,7 @@ function step(b,h,t){
 }
 </script>
 <script>
-const $=id=>document.getElementById(id),cv=$("c"),g=cv.getContext("2d");
+const $=id=>document.getElementById(id),cv=$("c");let g=cv.getContext("2d"); /* g moves to another canvas for effect previews */
 /* name, two checker colors, green around the cup */
 /* wall colors: name, outline, face, shine, joint cap. Bumper colors: name, face, outline. The first of each is the original look */
 const WALL_COLORS=[["Wood","#2a1708","#b06f37","#f0bd7c","#e0a866"],["Stone","#1e232b","#7d8796","#c9d1dc","#aab3c0"],["White","#3a4358","#e8ecf2","#ffffff","#ffffff"],["Black","#000000","#343a46","#6d7688","#525a69"],["Red","#3d0a08","#d63a32","#ff9a8c","#f26a5e"],["Blue","#08234a","#2f7ad9","#9cc9ff","#5d9cf0"],["Purple","#241046","#8a4fd6","#d0aaff","#a975ea"],["Gold","#4a3000","#e0a81c","#ffe58a","#f5c542"]];
@@ -1075,6 +1076,7 @@ function lobby(){
 }
 /* newest first: add an entry here with every update, the top one is the version shown on the menu */
 const VERSIONS=[
+  ["1.17","Dec 31",["New in the shop: effects that play when your ball drops in"]],
   ["1.16","Dec 31",["The Scores button is now a global leaderboard (website version)"]],
   ["1.15","Dec 31",["Fixed music sometimes not playing"]],
   ["1.14","Dec 30",["One art style everywhere: flat colors, no gradients"]],
@@ -1119,12 +1121,46 @@ function chooseRound(){
 }
 /* the ball screen: balls on two pages, clubs on a third */
 let PAGES,kitPage=0,kitPick="White";
-const KIND={ball:{all:()=>BALLS,have:"owned",on:"ball",art:(c,n)=>ballArt(c,n)},club:{all:()=>CLUBS,have:"clubs",on:"club",art:(c,n)=>clubArt(c,n)}};
+/* plays an effect on a small canvas, on its own list of particles */
+const previews=new Map();
+function preview(c,name,loop){
+  cancelAnimationFrame(previews.get(c));
+  const ctx=c.getContext("2d");let mine=[],last=performance.now(),waited=0;
+  const swap=work=>{const keepG=g,keepFx=fx;g=ctx;fx=mine;try{work()}finally{mine=fx;g=keepG;fx=keepFx}};
+  const start=()=>swap(()=>sinkShow(name,0,0,0));
+  const frame=now=>{
+    const dt=Math.min(.05,(now-last)/1000);last=now;
+    ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,c.width,c.height);ctx.setTransform(c.width/230,0,0,c.width/230,c.width/2,c.height*.56);
+    swap(()=>{circle(0,0,13,"#10245c","#fff",3);effects(dt)});
+    if(!mine.length){
+      if(!loop){ctx.setTransform(1,0,0,1,0,0);return void sinkArt(c,name)}
+      if((waited+=dt)>.5){waited=0;start()}
+    }
+    if(c.isConnected&&c.offsetParent)previews.set(c,requestAnimationFrame(frame));
+  };
+  start();previews.set(c,requestAnimationFrame(frame));
+}
+/* the still picture of each effect, for the shop and your locker */
+function sinkArt(c,name){
+  cancelAnimationFrame(previews.get(c));
+  const x=c.getContext("2d"),keep=g;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);x.setTransform(c.width/60,0,0,c.width/60,c.width/2,c.width/2);g=x;
+  const at=(kind,px,py,size,col)=>shape({kind,x:px,y:py,size,c:col,age:0},0),line=(col,w,path)=>{g.strokeStyle=col;g.lineWidth=w;g.beginPath();path();g.stroke()};
+  if(name==="Hearts"){at("heart",-6,2,15,"#ff3d6e");at("heart",14,-13,8,"#ff8ad0")}
+  else if(name==="Stars"){at("star",-4,3,21,"#ffd23f");at("star",16,-15,9,"#fff")}
+  else if(name==="Bubbles"){for(const [px,py,r] of [[-8,6,15],[13,-7,11],[-9,-17,7]]){circle(px,py,r,"#bfeaff","#14708a",2);circle(px-r*.35,py-r*.35,r*.22,"#fff")}}
+  else if(name==="Coins"){at("coin",-7,7,16,"#ffd23f");at("coin",12,-11,12,"#ffd23f")}
+  else if(name==="Rainbow"){["#e53935","#fb8c00","#fdd835","#43a047","#1e88e5","#8e44d8"].forEach((col,i)=>line(col,3.6,()=>g.arc(0,12,27-i*3.4,Math.PI,Math.PI*2)))}
+  else if(name==="Vortex"){["#8d5cf6","#35c3ff","#10245c"].forEach((col,j)=>line(col,4,()=>{for(let i=0;i<=40;i++){const r=3+i*.6,a=i*.22+j*2.1;g[i?"lineTo":"moveTo"](Math.cos(a)*r,Math.sin(a)*r)}}))}
+  else if(name==="Fireworks"){for(let i=0;i<10;i++){const a=i/10*6.283,col=PARTY[i%3];line(col,4,()=>{g.moveTo(Math.cos(a)*10,Math.sin(a)*10);g.lineTo(Math.cos(a)*25,Math.sin(a)*25)})}circle(0,0,5,"#ffd23f","#10245c",2)}
+  else{[[-16,-12,"#ffd23f"],[4,-18,"#ff3d2e"],[17,-3,"#4fc3f7"],[-6,3,"#ff8ad0"],[-18,16,"#5cc51f"],[10,15,"#8d5cf6"]].forEach(([px,py,col],i)=>{g.save();g.translate(px,py);g.rotate(i*1.1);g.fillStyle=col;g.fillRect(-7,-4,14,8);g.restore()})}
+  g=keep;
+}
+const KIND={sink:{all:()=>SINKS,have:"sinks",on:"sink",art:(c,n)=>sinkArt(c,n),word:"effect",tab:"Sink effects"},ball:{all:()=>BALLS,have:"owned",on:"ball",art:(c,n)=>ballArt(c,n)},club:{all:()=>CLUBS,have:"clubs",on:"club",art:(c,n)=>clubArt(c,n)}};
 function clubArt(c,name){const x=c.getContext("2d"),k=c.width/62;x.clearRect(0,0,c.width,c.height);x.save();x.translate(c.width/2,c.width/2);x.rotate(-.7);x.scale(k,k);x.translate(5,-17);paintClub(x,name);x.restore()}
 const LOCK='<svg viewBox="0 0 24 28" aria-hidden="true"><path d="M7 13V8a5 5 0 0 1 10 0v5" fill="none" stroke="#111" stroke-width="6"/><path d="M7 13V8a5 5 0 0 1 10 0v5" fill="none" stroke="#ccc" stroke-width="3"/><rect x="2" y="12" width="20" height="14" rx="3" fill="#bbb" stroke="#111" stroke-width="2"/><circle cx="12" cy="18" r="2.2" fill="#111"/><path d="M12 18v4" stroke="#111" stroke-width="2"/></svg>';
 function ballArt(c,name){const x=c.getContext("2d"),m=c.width/2,r=m-6;x.clearRect(0,0,c.width,c.height);paintBall(x,m,m,r,name);x.lineWidth=c.width/18;x.strokeStyle="#111";x.beginPath();x.arc(m,m,r,0,7);x.stroke()}
 function ballShop(){
-  PAGES??=[["ball",Object.keys(BALLS).filter(n=>!BALLS[n][2])],["ball",Object.keys(BALLS).filter(n=>BALLS[n][2])],["club",Object.keys(CLUBS)]];
+  PAGES??=[["ball",Object.keys(BALLS).filter(n=>!BALLS[n][2])],["ball",Object.keys(BALLS).filter(n=>BALLS[n][2])],["club",Object.keys(CLUBS)],["sink",Object.keys(SINKS)]];
   show("kit");$("info").textContent="";kitPick=prof.ball;kitPage=PAGES[1][1].includes(prof.ball)?1:0;kit();$("kit").scrollTop=0;
 }
 function kitTurn(p){const was=kitPage;setTimeout(()=>turn("kgrid",Math.sign(p-was)));kitPage=(p+PAGES.length)%PAGES.length;const [type,names]=PAGES[kitPage],on=prof[KIND[type].on];kitPick=names.includes(on)?on:names[0];kit()}
@@ -1133,18 +1169,18 @@ function kitStep(d){const t=tabPages();kitTurn(t[(t.indexOf(kitPage)+d+t.length)
 function kit(){
   const [type,names]=PAGES[kitPage],K=KIND[type],all=K.all(),own=prof[K.have].includes(kitPick),price=all[kitPick][0];
   $("kname").textContent=prof.name;$("kcoins").textContent=prof.coins;$("kcoins").setAttribute("aria-label",prof.coins+" coins");
-  K.art($("kbig"),kitPick);$("kbig").setAttribute("aria-label",kitPick+" "+type);
-  $("ktabs").replaceChildren(...[["Balls","ball",prof.ball],["Clubs","club",prof.club]].map(([label,t,icon])=>{const b=btn("",()=>kitTurn(PAGES.findIndex(p=>p[0]===t))),c=document.createElement("canvas");c.width=c.height=60;KIND[t].art(c,icon);b.append(c);b.setAttribute("aria-label",label);b.setAttribute("aria-pressed",t===type);return b}));
+  K.art($("kbig"),kitPick);$("kbig").setAttribute("aria-label",kitPick+" "+(K.word||type));
+  $("ktabs").replaceChildren(...[["Balls","ball",prof.ball],["Clubs","club",prof.club],["Sink effects","sink",prof.sink]].map(([label,t,icon])=>{const b=btn("",()=>kitTurn(PAGES.findIndex(p=>p[0]===t))),c=document.createElement("canvas");c.width=c.height=60;KIND[t].art(c,icon);b.append(c);b.setAttribute("aria-label",label);b.setAttribute("aria-pressed",t===type);return b}));
   $("kgrid").replaceChildren(...names.map(n=>{
-    const has=prof[K.have].includes(n),on=prof[K.on]===n,b=btn("",()=>{kitPick=n;if(has){if(prof[K.on]!==n)sfx("equip");prof[K.on]=n;saveProf()}else sfx("no");kit();$("kgrid").querySelector('[aria-pressed="true"]')?.focus()});
+    const has=prof[K.have].includes(n),on=prof[K.on]===n,b=btn("",()=>{kitPick=n;if(has){if(prof[K.on]!==n)sfx("equip");prof[K.on]=n;saveProf()}else sfx("no");kit();$("kgrid").querySelector('[aria-pressed="true"]')?.focus();if(type==="sink")preview($("kbig"),n)});
     const c=document.createElement("canvas");c.width=c.height=80;K.art(c,n);b.className="kcell"+(has?"":" locked")+(on?" on":"");
     b.append(c);if(!has)b.insertAdjacentHTML("beforeend",LOCK);
-    b.setAttribute("aria-pressed",kitPick===n);b.setAttribute("aria-label",n+" "+type+(on?", equipped":has?", owned":", locked, "+all[n][0]+" coins"));return b}));
+    b.setAttribute("aria-pressed",kitPick===n);b.setAttribute("aria-label",n+" "+(K.word||type)+(on?", equipped":has?", owned":", locked, "+all[n][0]+" coins"));return b}));
   const hint=$("khint"),say=text=>{const e=document.createElement("span");e.textContent=text;return e};
   if(own){
-    hint.replaceChildren(say(`${kitPick} ${type} equipped. Tap`));hint.insertAdjacentHTML("beforeend",LOCK);hint.append(say("for more info!"));
-  }else hint.replaceChildren(say(`The ${kitPick} ${type} is sold in the Shop for ${price} coins.`));
-  const label=["Color balls","Pattern balls","Clubs"];
+    hint.replaceChildren(say(`${kitPick} ${K.word||type} equipped. Tap`));hint.insertAdjacentHTML("beforeend",LOCK);hint.append(say("for more info!"));
+  }else hint.replaceChildren(say(`The ${kitPick} ${K.word||type} is sold in the Shop for ${price} coins.`));
+  const label=["Color balls","Pattern balls","Clubs","Sink effects"];
   const t=tabPages();for(const id of ["kprev","knext","kdots"])$(id).style.visibility=t.length>1?"":"hidden";
   $("kdots").replaceChildren(...t.map(i=>{const b=btn("",()=>kitTurn(i));b.setAttribute("aria-label",label[i]+" page");b.setAttribute("aria-pressed",i===kitPage);return b}));
 }
@@ -1158,22 +1194,24 @@ function thank(on=true){
 }
 /* the shop: the only place to buy. Every purchase is confirmed first */
 const PER=8;let shopPage=0;
-const shopPages=()=>["ball","club"].flatMap(type=>{const names=Object.keys(KIND[type].all()).filter(n=>KIND[type].all()[n][0]>0);return Array.from({length:Math.ceil(names.length/PER)},(_,i)=>[type,names.slice(i*PER,(i+1)*PER)])});
-function shop(){show("shop");thank(false);$("info").textContent="";shopPage=PAGES[kitPage][0]==="club"?shopPages().findIndex(p=>p[0]==="club"):0;stock();$("shop").scrollTop=0}
+const shopPages=()=>["ball","club","sink"].flatMap(type=>{const names=Object.keys(KIND[type].all()).filter(n=>KIND[type].all()[n][0]>0);return Array.from({length:Math.ceil(names.length/PER)},(_,i)=>[type,names.slice(i*PER,(i+1)*PER)])});
+function shop(){show("shop");thank(false);$("info").textContent="";shopPage=Math.max(0,shopPages().findIndex(p=>p[0]===PAGES[kitPage][0]));stock();$("shop").scrollTop=0}
 function shopTurn(p){const n=shopPages().length,dir=Math.sign(p-shopPage);shopPage=(p+n)%n;stock();turn("shelf",dir)}
 function stock(){
   const pages=shopPages(),[type,names]=pages[shopPage],K=KIND[type],shut=()=>$("over").hidden=true;
   $("scoins").textContent=prof.coins;$("scoins").setAttribute("aria-label",prof.coins+" coins");
   $("shelf").replaceChildren(...names.map(n=>{
-    const has=prof[K.have].includes(n),price=K.all()[n][0],title=n+" "+type,b=btn("",()=>{
-      if(has)return panel(title,`You already own this ${type}.`,[["Use it",()=>{prof[K.on]=n;saveProf();shut()}],["Close",shut]]);
-      if(prof.coins<price)return sfx("no"),panel(title,`Costs ${price} coins. You need ${price-prof.coins} more. Finish holes to earn them.`,[["OK",shut]]);
-      panel("Buy "+title+"?",`Costs ${price} coins. You have ${prof.coins}.`,[["Buy",()=>{prof.coins-=price;prof[K.have].push(n);prof[K.on]=n;saveProf();sfx("buy");shut();stock();thank()}],["Cancel",shut]]);
+    const has=prof[K.have].includes(n),price=K.all()[n][0],word=K.word||type,title=n+" "+word,b=btn("",()=>{
+      /* effects play in the box, so you can see one before paying for it */
+      let show=[];if(type==="sink"){const c=document.createElement("canvas");c.width=c.height=240;c.className="sinkview";c.setAttribute("aria-label",n+" preview");show=[c];requestAnimationFrame(()=>preview(c,n,true))}
+      if(has)return panel(title,`You already own this ${word}.`,[...show,["Use it",()=>{prof[K.on]=n;saveProf();shut()}],["Close",shut]]);
+      if(prof.coins<price)return sfx("no"),panel(title,`Costs ${price} coins. You need ${price-prof.coins} more. Finish holes to earn them.`,[...show,["OK",shut]]);
+      panel("Buy "+title+"?",`Costs ${price} coins. You have ${prof.coins}.`,[...show,["Buy",()=>{prof.coins-=price;prof[K.have].push(n);prof[K.on]=n;saveProf();sfx("buy");shut();stock();thank()}],["Cancel",shut]]);
     });
     b.className="item";const c=document.createElement("canvas");c.width=c.height=80;K.art(c,n);
     const tag=document.createElement("span");tag.textContent=has?"\u2714 Owned":price;if(!has){const i=document.createElement("i");i.className="coin";tag.append(i)}
     b.append(c,tag);b.setAttribute("aria-label",title+(has?", owned":", "+price+" coins"));return b}));
-  $("sdots").replaceChildren(...pages.map(([t],i)=>{const b=btn("",()=>shopTurn(i));b.setAttribute("aria-label",(t==="ball"?"Balls":"Clubs")+", page "+(i+1));b.setAttribute("aria-pressed",i===shopPage);return b}));
+  $("sdots").replaceChildren(...pages.map(([t],i)=>{const b=btn("",()=>shopTurn(i));b.setAttribute("aria-label",(t==="ball"?"Balls":t==="club"?"Clubs":"Sink effects")+", page "+(i+1));b.setAttribute("aria-pressed",i===shopPage);return b}));
 }
 $("kshop").onclick=shop;$("sback").onclick=ballShop;$("sprev").onclick=()=>shopTurn(shopPage-1);$("snext").onclick=()=>shopTurn(shopPage+1);
 function profile(){
@@ -1217,7 +1255,7 @@ function bounceSound(h){
 function finish(){
   const h=course[st.hole],n=st.strokes,d=n-h.par;done=true;moving=false;st.scores[st.hole]=n;hud();
   const [hx,hy]=h.cup;sunk={x:ball.x,y:ball.y,at:t};trail=[];
-  ripple(hx,hy,36,"#fff",.6,.4);burst(hx,hy,d<0?90:d===0?45:18,["#ffd23f","#ff3d2e","#4fc3f7","#fff","#ff8ad0"],d<0?260:180,1.5,3,"confetti");
+  sinkShow(prof.sink,hx,hy,d);
   let earned=0;
   if(!testing&&!restoring){
     if(roundKey(course)||h.daily){
@@ -1929,7 +1967,7 @@ function paintBall(c,x,y,r,name){
   else for(const [a,b] of [[.15,.3],[.42,0],[0,-.15]])dot(a,b,.13,"#00000030");
   c.restore();
 }
-let restoring=false,prof={bests:{},coins:0,ball:"White",owned:["White"],club:"Classic",clubs:["Classic"],name:"Player",sound:true,music:true,effects:true,daily:"",putts:0,sunk:0,aces:0,splashes:0},calm;
+let restoring=false,prof={bests:{},coins:0,ball:"White",owned:["White"],club:"Classic",clubs:["Classic"],sink:"Confetti",sinks:["Confetti"],name:"Player",sound:true,music:true,effects:true,daily:"",putts:0,sunk:0,aces:0,splashes:0},calm;
 try{Object.assign(prof,JSON.parse(localStorage.getItem("golfProfile")))}catch(e){}
 /* a color picked before the shop existed stays unlocked */
 const had=Object.keys(BALLS).find(k=>BALLS[k][1]===prof.color&&!BALLS[k][2]);delete prof.color;
@@ -1942,12 +1980,58 @@ function burst(x,y,n,colors,speed,life,size,kind="dot"){
 }
 const ripple=(x,y,r,c,life,delay=0)=>{if(!calm)fx.push({kind:"ring",x,y,vx:0,vy:0,age:-delay,life,size:r,c})};
 function splash(x,y){ripple(x,y,30,"#fff",.7);ripple(x,y,42,"#c8ecff",.9,.15);burst(x,y,22,["#fff","#9fd8ff"],130,.6,3.5)}
+/* what happens when your ball drops in: [price]. Looks only */
+const SINKS={Confetti:[0],Fireworks:[150],Hearts:[150],Bubbles:[200],Stars:[250],Coins:[300],Rainbow:[400],Vortex:[500]};
+const PARTY=["#ffd23f","#ff3d2e","#4fc3f7","#fff","#ff8ad0"];
+/* d is strokes against par: the better the hole, the bigger the show */
+function sinkShow(name,x,y,d){
+  if(calm)return;
+  const big=d<0?1.7:d===0?1.2:1,n=k=>Math.round(k*big),any=(a,b)=>a+Math.random()*(b-a),pick=l=>l[Math.floor(Math.random()*l.length)];
+  const add=(kind,o)=>fx.push({kind,x,y,vx:0,vy:0,age:0,life:1.2,size:5,c:"#fff",...o});
+  const spray=(kind,k,o)=>{for(let i=0;i<n(k);i++){const a=any(0,7),v=any(50,190);add(kind,{vx:Math.cos(a)*v,vy:Math.sin(a)*v,...o()})}};
+  if(name==="Fireworks"){
+    for(let j=0;j<n(3);j++){const bx=x+any(-90,90),by=y+any(-80,50),c=pick(PARTY),wait=j*.22;
+      ripple(bx,by,30,c,.45,wait);
+      for(let i=0;i<22;i++){const a=i/22*7,v=any(110,150);add("spark",{x:bx,y:by,vx:Math.cos(a)*v,vy:Math.sin(a)*v,age:-wait,life:.9,c})}}
+  }else if(name==="Hearts"){
+    ripple(x,y,40,"#ff8ad0",.7);
+    spray("heart",20,()=>({vy:any(-190,-50),vx:any(-80,80),life:any(1,1.6),size:any(5,11),c:pick(["#ff3d6e","#ff8ad0","#e0432a"])}));
+  }else if(name==="Bubbles"){
+    spray("bubble",28,()=>({vx:any(-90,90),vy:any(-170,-20),g:-60,life:any(1,1.8),age:-any(0,.3),size:any(4,12),c:pick(["#bfeaff","#fff","#9fd8ff"])}));
+  }else if(name==="Stars"){
+    for(let k=0;k<3;k++)ripple(x,y,34+k*20,"#ffe14d",.6,k*.12);
+    spray("star",22,()=>({life:any(.8,1.4),size:any(6,12),c:pick(["#ffe14d","#fff","#ffb02e"])}));
+  }else if(name==="Coins"){
+    spray("coin",24,()=>({vx:any(-110,110),vy:any(-330,-160),g:520,drag:.4,life:any(1,1.4),size:any(6,9),c:"#ffd23f"}));
+  }else if(name==="Rainbow"){
+    ["#e53935","#fb8c00","#fdd835","#43a047","#1e88e5","#8e44d8"].forEach((c,i)=>add("arc",{size:78-i*8,c,life:1.5,age:-i*.05}));
+    spray("dot",16,()=>({size:3,c:pick(PARTY),life:1}));
+  }else if(name==="Vortex"){
+    for(let i=0;i<n(36);i++)add("swirl",{cx:x,cy:y,turn:i*.7,size:any(2.5,5),reach:any(40,95),age:-i*.008,life:1.1,c:pick(["#8d5cf6","#35e0e6","#fff"])});
+    ripple(x,y,60,"#8d5cf6",.5,.9);
+  }else{
+    ripple(x,y,36,"#fff",.6,.4);burst(x,y,d<0?90:d===0?45:18,PARTY,d<0?260:180,1.5,3,"confetti");
+  }
+}
+const STAR=Array.from({length:10},(_,i)=>{const a=i*Math.PI/5-Math.PI/2,r=i%2?.45:1;return[Math.cos(a)*r,Math.sin(a)*r]});
+function shape(p,k){
+  const s=p.size;g.save();g.translate(p.x,p.y);g.fillStyle=p.c;g.strokeStyle="#10245c";g.lineWidth=1.5;g.beginPath();
+  if(p.kind==="heart"){g.moveTo(0,s*.9);g.bezierCurveTo(-s*1.7,-s*.2,-s*.6,-s*1.4,0,-s*.4);g.bezierCurveTo(s*.6,-s*1.4,s*1.7,-s*.2,0,s*.9);g.fill();g.stroke()}
+  else if(p.kind==="star"){g.rotate(p.age*4+s);STAR.forEach(([x,y],i)=>g[i?"lineTo":"moveTo"](x*s,y*s));g.closePath();g.fill();g.stroke()}
+  else if(p.kind==="bubble"){g.arc(0,0,s,0,7);g.strokeStyle=p.c;g.lineWidth=2;g.stroke();g.beginPath();g.arc(-s*.35,-s*.35,s*.22,0,7);g.fillStyle="#fff";g.fill()}
+  else{g.scale(Math.abs(Math.cos(p.age*9+s))*.85+.15,1);g.arc(0,0,s,0,7);g.fill();g.stroke();g.beginPath();g.arc(0,0,s*.5,0,7);g.strokeStyle="#c98a00";g.stroke()}
+  g.restore();
+}
 function effects(dt){
   fx=fx.filter(p=>(p.age+=dt)<p.life);
   for(const p of fx){
-    if(p.age<0)continue;const k=p.age/p.life;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=1-2.5*dt;p.vy*=1-2.5*dt;g.globalAlpha=1-k*k;
+    if(p.age<0)continue;const k=p.age/p.life,drag=p.drag??2.5;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=1-drag*dt;p.vy*=1-drag*dt;if(p.g)p.vy+=p.g*dt;g.globalAlpha=1-k*k;
     if(p.kind==="ring"){g.strokeStyle=p.c;g.lineWidth=3;g.beginPath();g.arc(p.x,p.y,3+p.size*k,0,7);g.stroke()}
     else if(p.kind==="confetti"){p.vy+=190*dt;g.save();g.translate(p.x,p.y);g.rotate(p.age*9+p.size);g.fillStyle=p.c;g.fillRect(-4,-2*Math.abs(Math.sin(p.age*12)),8,4*Math.abs(Math.sin(p.age*12))+1);g.restore()}
+    else if(p.kind==="spark"){p.vy+=60*dt;g.strokeStyle=p.c;g.lineWidth=3;g.beginPath();g.moveTo(p.x,p.y);g.lineTo(p.x-p.vx*.07,p.y-p.vy*.07);g.stroke()}
+    else if(p.kind==="arc"){g.strokeStyle=p.c;g.lineWidth=8;g.beginPath();g.arc(p.x,p.y,p.size,Math.PI,Math.PI*(1+Math.min(1,k*2.5)));g.stroke()}
+    else if(p.kind==="swirl"){const r=p.reach*(1-k),a=p.turn+k*9;g.globalAlpha=1;circle(p.cx+Math.cos(a)*r,p.cy+Math.sin(a)*r,p.size*(1-k*.6),p.c)}
+    else if(["heart","star","bubble","coin"].includes(p.kind))shape(p,k);
     else circle(p.x,p.y,p.size*(1-k*.6),p.c);
   }
   g.globalAlpha=1;
