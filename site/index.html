@@ -1093,6 +1093,7 @@ function lobby(){
 }
 /* newest first: add an entry here with every update, the top one is the version shown on the menu */
 const VERSIONS=[
+  ["1.22","Dec 31",["Fixed: walls, sand, water and other dragged blocks can be placed in the editor again"]],
   ["1.21","Dec 31",["The owner tag is now bright pink"]],
   ["1.20","Dec 31",["An owner tag on the game owner's profile and name in multiplayer"]],
   ["1.19","Dec 31",["Moderation tools for the game owner"]],
@@ -1165,7 +1166,7 @@ function preview(c,name,loop){
 function sinkArt(c,name){
   cancelAnimationFrame(previews.get(c));
   const x=c.getContext("2d"),keep=g;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);x.setTransform(c.width/60,0,0,c.width/60,c.width/2,c.width/2);g=x;
-  const at=(kind,px,py,size,col)=>shape({kind,x:px,y:py,size,c:col,age:0},0),line=(col,w,path)=>{g.strokeStyle=col;g.lineWidth=w;g.beginPath();path();g.stroke()};
+  const at=(kind,px,py,size,col)=>sinkShape({kind,x:px,y:py,size,c:col,age:0},0),line=(col,w,path)=>{g.strokeStyle=col;g.lineWidth=w;g.beginPath();path();g.stroke()};
   if(name==="Hearts"){at("heart",-6,2,15,"#ff3d6e");at("heart",14,-13,8,"#ff8ad0")}
   else if(name==="Stars"){at("star",-4,3,21,"#ffd23f");at("star",16,-15,9,"#fff")}
   else if(name==="Bubbles"){for(const [px,py,r] of [[-8,6,15],[13,-7,11],[-9,-17,7]]){circle(px,py,r,"#bfeaff","#14708a",2);circle(px-r*.35,py-r*.35,r*.22,"#fff")}}
@@ -2106,7 +2107,7 @@ function sinkShow(name,x,y,d){
   }
 }
 const STAR=Array.from({length:10},(_,i)=>{const a=i*Math.PI/5-Math.PI/2,r=i%2?.45:1;return[Math.cos(a)*r,Math.sin(a)*r]});
-function shape(p,k){
+function sinkShape(p,k){
   const s=p.size;g.save();g.translate(p.x,p.y);g.fillStyle=p.c;g.strokeStyle="#10245c";g.lineWidth=1.5;g.beginPath();
   if(p.kind==="heart"){g.moveTo(0,s*.9);g.bezierCurveTo(-s*1.7,-s*.2,-s*.6,-s*1.4,0,-s*.4);g.bezierCurveTo(s*.6,-s*1.4,s*1.7,-s*.2,0,s*.9);g.fill();g.stroke()}
   else if(p.kind==="star"){g.rotate(p.age*4+s);STAR.forEach(([x,y],i)=>g[i?"lineTo":"moveTo"](x*s,y*s));g.closePath();g.fill();g.stroke()}
@@ -2123,7 +2124,7 @@ function effects(dt){
     else if(p.kind==="spark"){p.vy+=60*dt;g.strokeStyle=p.c;g.lineWidth=3;g.beginPath();g.moveTo(p.x,p.y);g.lineTo(p.x-p.vx*.07,p.y-p.vy*.07);g.stroke()}
     else if(p.kind==="arc"){g.strokeStyle=p.c;g.lineWidth=8;g.beginPath();g.arc(p.x,p.y,p.size,Math.PI,Math.PI*(1+Math.min(1,k*2.5)));g.stroke()}
     else if(p.kind==="swirl"){const r=p.reach*(1-k),a=p.turn+k*9;g.globalAlpha=1;circle(p.cx+Math.cos(a)*r,p.cy+Math.sin(a)*r,p.size*(1-k*.6),p.c)}
-    else if(["heart","star","bubble","coin"].includes(p.kind))shape(p,k);
+    else if(["heart","star","bubble","coin"].includes(p.kind))sinkShape(p,k);
     else circle(p.x,p.y,p.size*(1-k*.6),p.c);
   }
   g.globalAlpha=1;
