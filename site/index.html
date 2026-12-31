@@ -42,7 +42,7 @@ body.editing::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:
 #tools #modes button[aria-pressed="true"]{background:linear-gradient(#5ff3f8 50%,#14c3d6 50%)}
 #tray{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;align-content:center;min-height:126px}
 #tray button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:4px 0;min-height:60px;font-size:12px;border:2px solid #fff;border-radius:10px}
-#tray .obj{background:linear-gradient(#8a93a6,#545c70)}
+#tray .obj{background:linear-gradient(#35a7ff,#1b62bd)}
 #tray .obj[aria-pressed="true"]{background:linear-gradient(#ffe36b,#e79a00);box-shadow:0 0 0 2px #ffe36b}
 #tray .act{background:linear-gradient(#b4f04a 50%,#62c522 50%);font-size:14px}
 #tray .act[aria-pressed="true"]{background:linear-gradient(#5ff3f8 50%,#14c3d6 50%)}
@@ -133,30 +133,6 @@ input,select,textarea{font:14px Inter,system-ui,sans-serif;background:var(--card
 .flist div{display:flex;align-items:center;gap:6px}.flist span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #panel .flist button{padding:6px 11px;font-size:13px}
 .flist [hidden]{display:none}
-/* the friends screens: a blue card with one row per player */
-#panel.social{max-width:390px;width:100%;padding:16px 14px;color:#fff;font-family:Fredoka,system-ui,sans-serif;background:linear-gradient(#1476ea,#0c3683);border:4px solid #fff;border-radius:18px;box-shadow:0 0 0 3px #10245c,0 12px 30px #0008}
-#panel.social h2{font-size:30px;text-shadow:0 3px 0 #0b1d4d}
-#panel.social p{color:#dbe8ff;font-weight:600}
-#panel.social button{font-family:inherit;font-weight:700;color:#fff;background:linear-gradient(#35a7ff,#1b72d8);border:2px solid #10245c;border-radius:10px;box-shadow:inset 0 2px 0 #fff5,0 3px 0 #061b4a;text-shadow:0 1px 0 #10245c}
-#panel.social button:active{transform:translateY(2px);box-shadow:inset 0 2px 0 #fff5,0 1px 0 #061b4a}
-#panel.social button.inv{background:linear-gradient(#8fe03a,#4aab17)}
-#panel.social button.soft{background:linear-gradient(#8d9bb8,#63718f)}
-#panel.social .fadd{display:flex;gap:8px;margin-bottom:4px}
-#panel.social .fadd input{flex:1;min-width:0;margin:0;background:#fff;color:#10245c;border:3px solid #10245c;border-radius:10px;padding:8px 10px;font:600 15px Fredoka,system-ui,sans-serif}
-#panel.social .fadd button{flex:none;width:auto;padding:6px 16px}
-.social .flist{max-height:42vh;gap:8px;padding:2px 2px 5px}
-.social .flist h3{margin:6px 0 0;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#ffe14d;text-shadow:0 1px 0 #0b1d4d}
-.social .flist p{padding:14px;border:2px dashed #ffffff70;border-radius:12px;text-align:center}
-.social .flist div{gap:8px;padding:8px;background:#fff;color:#10245c;border:3px solid #10245c;border-radius:13px;box-shadow:0 4px 0 #061b4a80}
-.social .flist div.ask{background:#fff3b8}.social .flist div.sent{background:#dde7fb}
-.social .flist canvas,.social .flist i{flex:none;width:38px;height:38px;border-radius:50%}
-.social .flist canvas{background:#cfe4ff;border:2px solid #10245c;box-sizing:border-box}
-.social .flist i{display:flex;align-items:center;justify-content:center;background:#10245c;color:#fff;font-style:normal;font-weight:700;font-size:18px}
-.social .flist strong,.social .flist small,.social .flist em{display:block;overflow:hidden;text-overflow:ellipsis}
-.social .flist strong{font-size:16px}
-.social .flist small,.social .flist em{font-size:11px;font-style:normal;font-weight:600;color:#6b7694}
-.social .flist small::before{content:"\25CF ";}.social .flist .on small{color:#178a2e}
-.social .flist .on canvas{box-shadow:0 0 0 3px #4ac52a}
 #invite{position:fixed;z-index:6;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 10px);width:min(330px,calc(100% - 32px));box-sizing:border-box;display:flex;flex-wrap:wrap;gap:8px;padding:12px;border-radius:14px;background:#10245c;color:#fff;border:3px solid #fff;box-shadow:0 8px 20px #0007;font-family:Fredoka,system-ui,sans-serif;text-align:center}
 #invite[hidden]{display:none}#invite p{width:100%;margin:0;font-weight:700}#inote{font-size:12px;opacity:.85}#inote:empty{display:none}
 #invite button{flex:1;border:0;border-radius:20px;padding:8px;font:inherit;font-weight:700;cursor:pointer;background:#fff;color:#10245c}#invite #ijoin{background:#5cc51f;color:#fff}
@@ -209,7 +185,7 @@ input,select,textarea{font:14px Inter,system-ui,sans-serif;background:var(--card
 #online::before{content:"\25CF";margin-right:5px;color:#c8ff6a}#online[hidden]{display:none}
 #side{display:flex;gap:26px;justify-content:center;align-items:flex-end;padding:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
 #side .orb{--d:64px}
-#kit{position:fixed;inset:0;z-index:3;overflow:auto;display:flex;flex-direction:column;align-items:center;background:linear-gradient(#969696,#3c3c3c);color:#fff;font-family:Fredoka,system-ui,sans-serif;padding:calc(env(safe-area-inset-top,0px) + 10px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 10px) max(16px,env(safe-area-inset-left,0px))}
+#kit{position:fixed;inset:0;z-index:3;overflow:auto;display:flex;flex-direction:column;align-items:center;background:linear-gradient(#1476ea,#0a2f73);color:#fff;font-family:Fredoka,system-ui,sans-serif;padding:calc(env(safe-area-inset-top,0px) + 10px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 10px) max(16px,env(safe-area-inset-left,0px))}
 #kit[hidden]{display:none}
 #kit>*{flex:none;position:relative;z-index:1}
 #kit button{font-family:inherit;font-weight:700}
@@ -222,7 +198,7 @@ input,select,textarea{font:14px Inter,system-ui,sans-serif;background:var(--card
 #kbig{background:none;box-shadow:none;border-radius:0;cursor:default;width:clamp(52px,14vh,96px);height:auto;aspect-ratio:1;animation:bob 2.4s ease-in-out infinite}
 #kline{width:min(620px,100%);height:4px;margin:8px 0;background:linear-gradient(90deg,#fff0,#fff,#fff0)}
 #ktabs{display:flex;gap:14px}
-#kit #ktabs button,#kit .karrow,#kit #kdots button{border-radius:50%;cursor:pointer;background:linear-gradient(#eee,#999);border:3px solid #111;padding:0}
+#kit #ktabs button,#kit .karrow,#kit #kdots button{border-radius:50%;cursor:pointer;color:#fff;background:linear-gradient(#35a7ff,#1b72d8);border:3px solid #fff;box-shadow:0 0 0 2px #10245c;padding:0}
 #kit #ktabs button{display:grid;place-items:center;width:48px;height:48px}
 #kit #ktabs button[aria-pressed="true"]{background:linear-gradient(#7ffcff,#14b8c6)}
 #ktabs canvas,.kcell canvas{box-shadow:none;border-radius:0;cursor:pointer;background:none}
@@ -349,6 +325,38 @@ body:not(.still) #over:not([hidden]) #panel{animation:popin .25s cubic-bezier(.3
 #panel{color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 26px;text-align:center;max-width:330px;width:80%;max-height:100%;overflow:auto;box-sizing:border-box;box-shadow:0 10px 30px #0006}
 #panel h2{font:700 28px Fredoka,system-ui,sans-serif;margin:0 0 6px}
 #panel p{margin:0 0 14px;color:var(--muted)}
+/* every pop-up: a blue card with white rows */
+#panel{max-width:390px;width:100%;padding:16px 14px;color:#fff;font-family:Fredoka,system-ui,sans-serif;background:linear-gradient(#1476ea,#0c3683);border:4px solid #fff;border-radius:18px;box-shadow:0 0 0 3px #10245c,0 12px 30px #0008}
+#panel h2{font-size:30px;text-shadow:0 3px 0 #0b1d4d}
+#panel p{color:#dbe8ff;font-weight:600}
+#panel button{font-family:inherit;font-weight:700;color:#fff;background:linear-gradient(#35a7ff,#1b72d8);border:2px solid #10245c;border-radius:10px;box-shadow:inset 0 2px 0 #fff5,0 3px 0 #061b4a;text-shadow:0 1px 0 #10245c}
+#panel button:active{transform:translateY(2px);box-shadow:inset 0 2px 0 #fff5,0 1px 0 #061b4a}
+#panel button.inv{background:linear-gradient(#8fe03a,#4aab17)}
+#panel button.soft{background:linear-gradient(#8d9bb8,#63718f)}
+#panel .fadd{display:flex;gap:8px;margin-bottom:4px}
+#panel .fadd input{flex:1;min-width:0;margin:0;background:#fff;color:#10245c;border:3px solid #10245c;border-radius:10px;padding:8px 10px;font:600 15px Fredoka,system-ui,sans-serif}
+#panel .fadd button{flex:none;width:auto;padding:6px 16px}
+#panel .flist{max-height:42vh;gap:8px;padding:2px 2px 5px}
+#panel .flist h3{margin:6px 0 0;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#ffe14d;text-shadow:0 1px 0 #0b1d4d}
+#panel .flist p{padding:14px;border:2px dashed #ffffff70;border-radius:12px;text-align:center}
+#panel .flist div{gap:8px;padding:8px;background:#fff;color:#10245c;border:3px solid #10245c;border-radius:13px;box-shadow:0 4px 0 #061b4a80}
+#panel .flist div.ask{background:#fff3b8}#panel .flist div.sent{background:#dde7fb}
+#panel .flist canvas,#panel .flist i{flex:none;width:38px;height:38px;border-radius:50%}
+#panel .flist canvas{background:#cfe4ff;border:2px solid #10245c;box-sizing:border-box}
+#panel .flist i{display:flex;align-items:center;justify-content:center;background:#10245c;color:#fff;font-style:normal;font-weight:700;font-size:18px}
+#panel .flist strong,#panel .flist small,#panel .flist em{display:block;overflow:hidden;text-overflow:ellipsis}
+#panel .flist strong{font-size:16px}
+#panel .flist small,#panel .flist em{font-size:11px;font-style:normal;font-weight:600;color:#6b7694}
+#panel .flist small::before{content:"\25CF ";}#panel .flist .on small{color:#178a2e}
+#panel .flist .on canvas{box-shadow:0 0 0 3px #4ac52a}
+#panel{--fg:#fff;--muted:#dbe8ff;--line:#ffffff40;--flag:#ffe14d;--card:#0003}
+#panel input,#panel select,#panel textarea{background:#fff;color:#10245c;border:3px solid #10245c;border-radius:10px;font-family:Fredoka,system-ui,sans-serif;font-weight:600}
+#panel input::placeholder{color:#6b7694}
+#panel button:disabled{opacity:.55;cursor:default}
+#panel .board div,#panel .pcard dl div{background:#fff;color:#10245c;border:3px solid #10245c;border-radius:11px}
+#panel .board .me{background:#fff3b8}
+#panel .code{color:#ffe14d;text-shadow:0 3px 0 #0b1d4d}
+#panel .grounds button[aria-pressed="true"],#panel .paints button[aria-pressed="true"]{box-shadow:0 0 0 3px #ffe14d}
 </style>
 <link rel="icon" type="image/png" href="icon-32.png">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -651,7 +659,7 @@ let panelId=0;
 function panel(title,text,buttons){
   panelId++;
   if($("over").hidden)sfx("popup");
-  $("panel").className="";$("ot").textContent=title;$("op").textContent=text;
+  $("ot").textContent=title;$("op").textContent=text;
   $("btns").replaceChildren(...buttons.map(b=>Array.isArray(b)?btn(b[0],b[1]):b));$("over").hidden=false;
 }
 function playCourse(c,test=false){fromPage=null;inMatch=false;course=c;testing=test;st.scores=[];load(0);cv.focus()}
@@ -877,7 +885,7 @@ async function viewProfile(id,done){
 async function friends(note){
   const out=()=>{$("over").hidden=true;lobby()};
   if(!session)return panel("Friends","Sign in to add friends.",[["Create account",()=>account(true)],["Sign in",()=>account(false)],["Close",out]]);
-  panel("Friends","Loading...",[["Close",out]]);$("panel").className="social";const at=panelId;
+  panel("Friends","Loading...",[["Close",out]]);const at=panelId;
   try{
     await shareProfile();
     const d=await social("golf_friends");if(!onPanel(at))return;
@@ -896,13 +904,13 @@ async function friends(note){
     const title=t=>{const h=document.createElement("h3");h.textContent=t;list.append(h)};
     /* a request: their initial, what it is, and what you can do about it */
     const line=(kind,label,name,...buttons)=>{const r=document.createElement("div"),face=document.createElement("i"),e=document.createElement("em");r.className=kind;face.textContent=name[0].toUpperCase();e.textContent=label;r.append(face,who(name,e),...buttons);list.append(r)};
-    if(d.incoming.length){title("Friend requests");for(const n of d.incoming)line("ask","New request",n,go("Accept",b=>change(n,"accept",b)),soft("Decline",b=>change(n,"remove",b)))}
+    if(d.incoming.length){title("Friend requests");for(const n of d.incoming)line("ask","New",n,go("Accept",b=>change(n,"accept",b)),soft("Decline",b=>change(n,"remove",b)))}
     title(`Friends (${d.friends.length})`);
     onlineIds=new Set(d.friends.filter(f=>f.online).map(f=>f.id));
     for(const f of [...d.friends].sort((a,b)=>!!b.online-!!a.online))list.append(friendRow(f,btn("View",()=>viewProfile(f.id,friends))));
     if(!d.friends.length){const p=document.createElement("p");p.textContent="No friends yet. Add one by username.";list.append(p)}
     if(d.outgoing.length){title("Waiting for a reply");for(const n of d.outgoing)line("sent","Request sent",n,soft("Cancel",b=>change(n,"remove",b)))}
-    panel("Friends",typeof note==="string"&&note?note:`Your username is ${session.username}.`,[add,list,["Close",out]]);$("panel").className="social";paint();ping();
+    panel("Friends",typeof note==="string"&&note?note:`Your username is ${session.username}.`,[add,list,["Close",out]]);paint();ping();
   }catch(e){if(onPanel(at))$("op").textContent=why(e)}
 }
 /* show a count on the menu when someone is waiting for an answer */
@@ -960,7 +968,7 @@ async function inviteList(){
     const list=document.createElement("div");list.className="flist";
     list.append(...d.friends.map(f=>friendRow(f)));
     panel("Invite friends",d.friends.length?"Friends who are online can be invited.":"No friends yet. Add one from the Friends button on the main menu.",[list,["Back",()=>lobbyRoom()]]);
-    $("panel").className="social";paint();ping();
+    paint();ping();
   }catch(e){if(onPanel(at))$("op").textContent=why(e)}
 }
 /* the little notification */
@@ -1048,6 +1056,7 @@ function lobby(){
 }
 /* newest first: add an entry here with every update, the top one is the version shown on the menu */
 const VERSIONS=[
+  ["1.13","Dec 30",["Pop-ups, My ball and the editor tray now match the blue friends screen"]],
   ["1.12","Dec 30",["The main menu shows how many players are online (website version)"]],
   ["1.11","Dec 30",["A clearer friends screen, with online friends first (website version)"]],
   ["1.10","Dec 30",["See the levels a player has published from their profile (website version)"]],
