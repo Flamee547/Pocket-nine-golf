@@ -342,7 +342,7 @@ body:not(.still) #over:not([hidden]) #panel{animation:popin .25s cubic-bezier(.3
 #panel .flist div{gap:8px;padding:8px;background:#fff;color:#10245c;border:3px solid #10245c;border-radius:13px;box-shadow:0 4px 0 #061b4a80}
 #panel .flist div.ask{background:#fff3b8}#panel .flist div.sent{background:#dde7fb}
 #panel .sinkview{width:150px;height:150px;align-self:center;background:#46ab41;border:3px solid #10245c;border-radius:14px;box-shadow:none;cursor:default}
-.otag{display:block;width:max-content;margin:0 0 1px;padding:0 6px;border-radius:6px;background:#ffd23f;color:#10245c;border:1.5px solid #10245c;font-size:9px;font-weight:700;line-height:13px;letter-spacing:.06em}
+.otag{display:block;width:max-content;margin:0 0 1px;padding:0 6px;border-radius:6px;background:#ff1493;color:#fff;border:1.5px solid #10245c;font-size:9px;font-weight:700;line-height:13px;letter-spacing:.06em}
 #panel .board .otag{flex:none}.pcard .otag{margin:0 0 -4px;font-size:11px;line-height:16px}
 #panel .ltabs{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
 #panel .flist .rank{cursor:pointer}#panel .flist .rank.me{background:#fff3b8}
@@ -787,8 +787,8 @@ function netTick(){
 const ownerName=name=>{const same=(M?.state?.players||[]).filter(p=>p.name===name);return same.length>0&&same.every(p=>p.owner)};
 function ownerBadge(x,y){
   g.font="700 9px Fredoka,system-ui";g.textAlign="center";const w=g.measureText("OWNER").width+10;
-  g.fillStyle="#ffd23f";g.strokeStyle="#10245c";g.lineWidth=1.5;g.beginPath();g.rect(x-w/2,y-9,w,12);g.fill();g.stroke();
-  g.fillStyle="#10245c";g.fillText("OWNER",x,y);
+  g.fillStyle="#ff1493";g.strokeStyle="#10245c";g.lineWidth=1.5;g.beginPath();g.rect(x-w/2,y-9,w,12);g.fill();g.stroke();
+  g.fillStyle="#fff";g.fillText("OWNER",x,y);
 }
 function drawGhosts(){
   if(mode!=="play"||!inMatch)return;
@@ -1093,6 +1093,7 @@ function lobby(){
 }
 /* newest first: add an entry here with every update, the top one is the version shown on the menu */
 const VERSIONS=[
+  ["1.21","Dec 31",["The owner tag is now bright pink"]],
   ["1.20","Dec 31",["An owner tag on the game owner's profile and name in multiplayer"]],
   ["1.19","Dec 31",["Moderation tools for the game owner"]],
   ["1.18","Dec 31",["Offensive level names are now blocked"]],
