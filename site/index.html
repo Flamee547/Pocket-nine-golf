@@ -205,6 +205,8 @@ input,select,textarea{font:14px Inter,system-ui,sans-serif;background:var(--card
 #ground{background:linear-gradient(#5cc94f,#2e8b3d);border-top:5px solid #10245c;padding:14px max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 14px) max(16px,env(safe-area-inset-left,0px));display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:14px}
 #dock{display:flex;gap:14px;margin:0 auto}
 #ground .orb{--d:58px;font-size:13px}
+#online{flex:0 0 100%;margin:-4px 0 -8px;text-align:center;font-size:12px;font-weight:600;text-shadow:0 1px 2px #10245c}
+#online::before{content:"\25CF";margin-right:5px;color:#c8ff6a}#online[hidden]{display:none}
 #side{display:flex;gap:26px;justify-content:center;align-items:flex-end;padding:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
 #side .orb{--d:64px}
 #kit{position:fixed;inset:0;z-index:3;overflow:auto;display:flex;flex-direction:column;align-items:center;background:linear-gradient(#969696,#3c3c3c);color:#fff;font-family:Fredoka,system-ui,sans-serif;padding:calc(env(safe-area-inset-top,0px) + 10px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 10px) max(16px,env(safe-area-inset-left,0px))}
@@ -295,7 +297,7 @@ body.still #skwrap *{animation:none!important}
 @media (max-height:520px){#coins{position:absolute!important;right:0;top:8px}}
 #panel select{width:100%;margin-bottom:10px}
 #panel input{width:100%;box-sizing:border-box;margin-bottom:10px}
-@media (max-height:520px){#lobby{gap:4px;padding-top:calc(env(safe-area-inset-top,0px) + 14px)}#title{font-size:clamp(30px,11vh,52px)}#side .orb{--d:42px!important}#ground{padding-block:8px calc(env(safe-area-inset-bottom,0px) + 8px)}#ground .orb{--d:42px!important}.orb{gap:3px}}
+@media (max-height:520px){#lobby{gap:4px;padding-top:calc(env(safe-area-inset-top,0px) + 14px)}#title{font-size:clamp(30px,11vh,52px)}#side .orb{--d:42px!important}#ground{padding-block:8px calc(env(safe-area-inset-bottom,0px) + 8px)}#ground .orb{--d:42px!important}.orb{gap:3px}#title{margin-block:0}#lobby{gap:0}#online{font-size:11px;line-height:1.1;margin:-6px 0 -6px}}
 @media (prefers-reduced-motion:reduce){.cloud,#title span{animation:none}.orb i{transition:none}}
 /* main menu motion. Entrance plays only when you arrive (.enter); .calm and reduced motion switch it all off */
 #lobby.enter #title{animation:drop .7s cubic-bezier(.3,1.6,.5,1) backwards}
@@ -368,7 +370,7 @@ body:not(.still) #over:not([hidden]) #panel{animation:popin .25s cubic-bezier(.3
 <h1 id="title"><span>POCKET</span> <span>NINE</span></h1>
 <nav id="main" aria-label="Main"></nav>
 <div id="side"></div>
-<div id="ground"><div id="lane" aria-hidden="true"><i></i><svg viewBox="0 0 30 46"><ellipse cx="7" cy="43" rx="10" ry="3.5" fill="#10245c"/><path d="M7 43V3" stroke="#fff" stroke-width="3"/><path class="flag" d="M8 3l20 7-20 8z" fill="#ff3d2e" stroke="#10245c" stroke-width="2" stroke-linejoin="round"/></svg></div><div id="dock"></div></div>
+<div id="ground"><div id="lane" aria-hidden="true"><i></i><svg viewBox="0 0 30 46"><ellipse cx="7" cy="43" rx="10" ry="3.5" fill="#10245c"/><path d="M7 43V3" stroke="#fff" stroke-width="3"/><path class="flag" d="M8 3l20 7-20 8z" fill="#ff3d2e" stroke="#10245c" stroke-width="2" stroke-linejoin="round"/></svg></div><div id="dock"></div><p id="online" hidden></p></div>
 </div>
 <div id="kit" hidden>
 <button type="button" id="kback" aria-label="Back to lobby"><svg viewBox="0 0 40 40" width="100%" height="100%" aria-hidden="true"><path d="M4 20L32 3v34z" fill="#e66fe8" stroke="#111" stroke-width="3" stroke-linejoin="round"/></svg></button>
@@ -984,6 +986,42 @@ $("ijoin").onclick=async()=>{
     menu();$("over").hidden=true;newSeat(got);createMenu();lobbyRoom();
   }catch(e){panel("Couldn't join",why(e),[["OK",close]])}
 };
+/* how many people have the game open: everyone joins one shared channel and Supabase keeps the list */
+let room=null;
+function countTick(){
+  if(!SUPA||document.hidden){if(room){room.ws?.close();room=null;showCount()}return}
+  const now=clock();
+  if(!room||room.ws?.readyState===3&&now-room.at>10)roomOpen();
+  else if(room.ws?.readyState===1&&now-room.beat>20){room.beat=now;room.send("heartbeat",{},"phoenix")}
+}
+function roomOpen(){
+  /* one id per browser, so a second tab isn't counted as another player */
+  let id=read("golfSeat");if(!id){id=Math.random().toString(36).slice(2,12);write("golfSeat",id)}
+  const r=room={at:clock(),beat:clock(),ref:1,who:new Map()},topic="realtime:golf-online";
+  showCount();
+  try{r.ws=new WebSocket(SUPA.url.replace(/^http/,"ws")+"/realtime/v1/websocket?apikey="+encodeURIComponent(SUPA.key)+"&vsn=1.0.0")}catch(e){return}
+  r.send=(event,payload,t=topic)=>{if(r.ws.readyState===1)r.ws.send(JSON.stringify({topic:t,event,payload,ref:String(r.ref++),join_ref:"1"}))};
+  r.ws.onopen=()=>r.send("phx_join",{config:{broadcast:{self:false,ack:false},presence:{enabled:true,key:id},private:false}});
+  r.ws.onclose=()=>{if(room===r){r.who.clear();showCount()}};
+  r.ws.onmessage=e=>{
+    let m;try{m=JSON.parse(e.data)}catch(x){return}
+    if(room!==r||m.topic!==topic)return;
+    if(m.event==="phx_reply"&&m.payload?.status==="ok"&&!r.joined){r.joined=true;r.send("presence",{type:"presence",event:"track",payload:{}})}
+    if(m.event==="phx_error"||m.event==="phx_close")r.ws.close();
+    /* a player stays listed while any of their connections is still there */
+    const add=list=>{for(const [k,v] of Object.entries(list||{})){const refs=r.who.get(k)||new Set();for(const x of v.metas||[])refs.add(x.phx_ref);r.who.set(k,refs)}};
+    if(m.event==="presence_state"){r.who.clear();add(m.payload)}
+    if(m.event==="presence_diff"){
+      add(m.payload.joins);
+      for(const [k,v] of Object.entries(m.payload.leaves||{})){const refs=r.who.get(k);if(!refs)continue;for(const x of v.metas||[])refs.delete(x.phx_ref);if(!refs.size)r.who.delete(k)}
+    }
+    showCount();
+  };
+}
+function showCount(){
+  const n=room?.who.size||0,e=$("online");
+  e.hidden=!n;e.textContent=`${n} ${n===1?"player":"players"} online`;
+}
 const ICON={
 play:'<path d="M9 5l22 15L9 35z"/>',
 heart:'<path d="M20 35C-6 19 8-2 20 11 32-2 46 19 20 35z"/>',
@@ -1010,6 +1048,7 @@ function lobby(){
 }
 /* newest first: add an entry here with every update, the top one is the version shown on the menu */
 const VERSIONS=[
+  ["1.12","Dec 30",["The main menu shows how many players are online (website version)"]],
   ["1.11","Dec 30",["A clearer friends screen, with online friends first (website version)"]],
   ["1.10","Dec 30",["See the levels a player has published from their profile (website version)"]],
   ["1.9","Dec 30",["See which friends are online and invite them to multiplayer (website version)"]],
@@ -1999,6 +2038,7 @@ if(SUPA){
   if(session&&read("golfSync")?.user!==session.uid){session=null;write("golfAuth",null)} /* a sign-in that never finished */
   refresh();countRequests();
   setInterval(ping,8000);setTimeout(ping,1500);
+  countTick();setInterval(countTick,5000);document.addEventListener("visibilitychange",countTick);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)ping()});
   document.addEventListener("visibilitychange",()=>{if(document.hidden){if(session&&read("golfSync")?.dirty)push()}else refresh()});
   addEventListener("online",refresh);
