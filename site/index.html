@@ -1093,6 +1093,7 @@ function lobby(){
 }
 /* newest first: add an entry here with every update, the top one is the version shown on the menu */
 const VERSIONS=[
+  ["1.23","Dec 31",["Fixed: a sink effect preview no longer keeps playing after you switch to another category"]],
   ["1.22","Dec 31",["Fixed: walls, sand, water and other dragged blocks can be placed in the editor again"]],
   ["1.21","Dec 31",["The owner tag is now bright pink"]],
   ["1.20","Dec 31",["An owner tag on the game owner's profile and name in multiplayer"]],
@@ -1191,6 +1192,7 @@ function kitStep(d){const t=tabPages();kitTurn(t[(t.indexOf(kitPage)+d+t.length)
 function kit(){
   const [type,names]=PAGES[kitPage],K=KIND[type],all=K.all(),own=prof[K.have].includes(kitPick),price=all[kitPick][0];
   $("kname").textContent=prof.name;$("kcoins").textContent=prof.coins;$("kcoins").setAttribute("aria-label",prof.coins+" coins");
+  cancelAnimationFrame(previews.get($("kbig"))); /* an effect still playing would draw over the new pick */
   K.art($("kbig"),kitPick);$("kbig").setAttribute("aria-label",kitPick+" "+(K.word||type));
   $("ktabs").replaceChildren(...[["Balls","ball",prof.ball],["Clubs","club",prof.club],["Sink effects","sink",prof.sink]].map(([label,t,icon])=>{const b=btn("",()=>kitTurn(PAGES.findIndex(p=>p[0]===t))),c=document.createElement("canvas");c.width=c.height=60;KIND[t].art(c,icon);b.append(c);b.setAttribute("aria-label",label);b.setAttribute("aria-pressed",t===type);return b}));
   $("kgrid").replaceChildren(...names.map(n=>{
