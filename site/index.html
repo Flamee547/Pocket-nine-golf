@@ -1093,6 +1093,7 @@ function lobby(){
 }
 /* newest first: add an entry here with every update, the top one is the version shown on the menu */
 const VERSIONS=[
+  ["1.24","Dec 31",["Fixed: the sink effect picture no longer stays stuck on the Balls and Clubs sections","Fixed: switching ball pages no longer says White is equipped when it is not"]],
   ["1.23","Dec 31",["Fixed: a sink effect preview no longer keeps playing after you switch to another category"]],
   ["1.22","Dec 31",["Fixed: walls, sand, water and other dragged blocks can be placed in the editor again"]],
   ["1.21","Dec 31",["The owner tag is now bright pink"]],
@@ -1179,14 +1180,14 @@ function sinkArt(c,name){
   g=keep;
 }
 const KIND={sink:{all:()=>SINKS,have:"sinks",on:"sink",art:(c,n)=>sinkArt(c,n),word:"effect",tab:"Sink effects"},ball:{all:()=>BALLS,have:"owned",on:"ball",art:(c,n)=>ballArt(c,n)},club:{all:()=>CLUBS,have:"clubs",on:"club",art:(c,n)=>clubArt(c,n)}};
-function clubArt(c,name){const x=c.getContext("2d"),k=c.width/62;x.clearRect(0,0,c.width,c.height);x.save();x.translate(c.width/2,c.width/2);x.rotate(-.7);x.scale(k,k);x.translate(5,-17);paintClub(x,name);x.restore()}
+function clubArt(c,name){const x=c.getContext("2d"),k=c.width/62;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);x.save();x.translate(c.width/2,c.width/2);x.rotate(-.7);x.scale(k,k);x.translate(5,-17);paintClub(x,name);x.restore()}
 const LOCK='<svg viewBox="0 0 24 28" aria-hidden="true"><path d="M7 13V8a5 5 0 0 1 10 0v5" fill="none" stroke="#111" stroke-width="6"/><path d="M7 13V8a5 5 0 0 1 10 0v5" fill="none" stroke="#ccc" stroke-width="3"/><rect x="2" y="12" width="20" height="14" rx="3" fill="#bbb" stroke="#111" stroke-width="2"/><circle cx="12" cy="18" r="2.2" fill="#111"/><path d="M12 18v4" stroke="#111" stroke-width="2"/></svg>';
-function ballArt(c,name){const x=c.getContext("2d"),m=c.width/2,r=m-6;x.clearRect(0,0,c.width,c.height);paintBall(x,m,m,r,name);x.lineWidth=c.width/18;x.strokeStyle="#111";x.beginPath();x.arc(m,m,r,0,7);x.stroke()}
+function ballArt(c,name){const x=c.getContext("2d"),m=c.width/2,r=m-6;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);paintBall(x,m,m,r,name);x.lineWidth=c.width/18;x.strokeStyle="#111";x.beginPath();x.arc(m,m,r,0,7);x.stroke()}
 function ballShop(){
   PAGES??=[["ball",Object.keys(BALLS).filter(n=>!BALLS[n][2])],["ball",Object.keys(BALLS).filter(n=>BALLS[n][2])],["club",Object.keys(CLUBS)],["sink",Object.keys(SINKS)]];
   show("kit");$("info").textContent="";kitPick=prof.ball;kitPage=PAGES[1][1].includes(prof.ball)?1:0;kit();$("kit").scrollTop=0;
 }
-function kitTurn(p){const was=kitPage;setTimeout(()=>turn("kgrid",Math.sign(p-was)));kitPage=(p+PAGES.length)%PAGES.length;const [type,names]=PAGES[kitPage],on=prof[KIND[type].on];kitPick=names.includes(on)?on:names[0];kit()}
+function kitTurn(p){const was=kitPage;setTimeout(()=>turn("kgrid",Math.sign(p-was)));kitPage=(p+PAGES.length)%PAGES.length;const [type,names]=PAGES[kitPage],on=prof[KIND[type].on];kitPick=on;kit()} /* always picture what is equipped, even from the other ball page */
 const tabPages=()=>PAGES.map((p,i)=>i).filter(i=>PAGES[i][0]===PAGES[kitPage][0]);
 function kitStep(d){const t=tabPages();kitTurn(t[(t.indexOf(kitPage)+d+t.length)%t.length])}
 function kit(){
