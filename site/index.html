@@ -1146,6 +1146,7 @@ function lobby(){
 }
 /* newest first: add an entry here with every update, the top one is the version shown on the menu */
 const VERSIONS=[
+  ["1.27","Dec 31",["Four new difficulties: Beginner, Insane, Extreme and Nightmare"]],
   ["1.26","Dec 31",["Level difficulty now shows how hard it is to make par, not how high par is","A level page shows how often a test player made par"]],
   ["1.25","Dec 31",["Every trophy now unlocks its own ball, club or sink effect","New rewards: Tennis, Blueprint and Champion balls; Bronze, Silver and Diamond clubs; Lightning and Supernova effects","The daily hole trophy is now Sink 50 holes"]],
   ["1.24","Dec 31",["Fixed: the sink effect picture no longer stays stuck on the Balls and Clubs sections","Fixed: switching ball pages no longer says White is equipped when it is not"]],
@@ -1903,7 +1904,7 @@ function clean(o){
 const PAGE=10;
 let list={title:"",entries:[],page:0,empty:"",foot:[]};
 /* difficulty is how often a test player with shaky aim makes par, not how big par is */
-const WORDS=[[.8,"Easy","#4fd14f"],[.6,"Medium","#ffb020"],[.35,"Hard","#ff5c3c"],[0,"Expert","#9b59f6"]];
+const WORDS=[[.95,"Beginner","#35c3ff"],[.8,"Easy","#4fd14f"],[.65,"Medium","#ffb020"],[.5,"Hard","#ff5c3c"],[.35,"Expert","#9b59f6"],[.2,"Insane","#ff1493"],[.08,"Extreme","#a00f28"],[0,"Nightmare","#1c1030"]];
 const FLAG=`<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M14 34V6" stroke="#10245c" stroke-width="4" fill="none"/><path d="M16 7l18 7-18 8z" fill="#fff" stroke="#10245c" stroke-width="2"/><ellipse cx="17" cy="34" rx="10" ry="3" fill="#10245c"/></svg>`;
 let ratings={};try{ratings=JSON.parse(localStorage.getItem("golfRatings"))||{}}catch(e){}
 const rateKey=level=>bestKey(level)+":"+level.par,chance=r=>Math.round(r*100)+"%";
