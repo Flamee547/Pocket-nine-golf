@@ -59,6 +59,15 @@ body.editing::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:
 .board div span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .board .me{border-color:var(--flag);font-weight:700}
 .board p{margin:0;text-align:center}
+#toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 96px);z-index:6;width:max-content;max-width:calc(100% - 32px);padding:8px 14px;border-radius:14px;background:#10245cee;color:#fff;font-size:13px;font-weight:700;pointer-events:none;overflow-wrap:anywhere}
+#toast[hidden]{display:none}
+#panel .chat{display:flex;flex-direction:column;gap:6px;width:100%;margin-bottom:8px;text-align:left}
+#panel .chatlog{height:112px;overflow-y:auto;background:#fff;color:#10245c;border:3px solid #10245c;border-radius:10px;padding:6px 8px;font-size:13px;overflow-wrap:anywhere;flex:none}
+#panel .chatlog>div{display:block;margin:0 0 3px;padding:0;background:none;border:0}
+#panel .chatlog b{color:#1260cc}#panel .chatlog .me b{color:#2e8b1f}#panel .chatlog em{color:#6b7794}#panel .chatlog .otag{margin-right:4px}
+#panel .chatsend{display:flex;gap:6px}#panel .chatsend input{flex:1;min-width:0;margin:0;background:#fff;color:#10245c;border:3px solid #10245c;border-radius:10px;padding:7px 9px;font:600 16px Fredoka,system-ui,sans-serif}
+#panel .chatsend button{flex:none;width:auto;margin:0;padding:6px 14px}
+#panel .chat small{color:#ffe14d;font-weight:700}#panel .chat small:empty{display:none}
 #watch{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 68px);z-index:4;display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100% - 32px);padding:6px 6px 6px 14px;border-radius:30px;background:#10245cee;color:#fff;font-size:13px;font-weight:700}
 #watch[hidden]{display:none}#watch span{min-width:0}#watch button{flex:none;border-radius:20px;padding:6px 12px;font:inherit;cursor:pointer;background:#fff;color:#10245c;border:0}
 .gate{display:flex;flex-direction:column;gap:8px;width:100%}.gate p{margin:0;font-weight:700}
@@ -441,6 +450,7 @@ body:not(.still) #over:not([hidden]) #panel{animation:popin .25s cubic-bezier(.3
 <div id="invite" role="alert" hidden><p id="itext"></p><p id="inote"></p><button type="button" id="ijoin">Join</button><button type="button" id="ino">Not now</button></div>
 <div id="over" hidden><div id="panel"><h2 id="ot"></h2><p id="op"></p><div id="btns"></div></div></div>
 <div id="tools" hidden></div>
+<div id="toast" role="status" hidden></div>
 <footer><span id="hint"></span><div class="row" id="acts"></div></footer>
 <script id="core">
 const W=400,H=600,R=7,CUP=11,DT=1/240,MAX=720;
@@ -717,7 +727,7 @@ function show(m){
   mode=m;if(from!==m)sfx("screen");switchScreens(from,m);fx=[];trail=[];pending=null;swing=null;const ed=m==="edit",play=m==="play";
   $("card").hidden=!play||course.length<2;$("etop").hidden=$("tools").hidden=!ed;document.body.classList.toggle("editing",ed);$("over").hidden=true;
   $("hint").textContent=play?"Drag back and release to putt. Keys: arrows, space.":"";
-  $("acts").replaceChildren(...(play?[btn(testing?"Editor":"Menu",testing?()=>edit():confirmMenu),...(course[st.hole].size?[btn("Zoom out",b=>{overview=!overview;b.textContent=overview?"Zoom in":"Zoom out";aim=null;cv.focus()})]:[]),inMatch?btn("Standings",showStandings):btn("Restart hole",()=>{st.scores.length=st.hole;load(st.hole);cv.focus()})]:[]));
+  $("acts").replaceChildren(...(play?[btn(testing?"Editor":"Menu",testing?()=>edit():confirmMenu),...(course[st.hole].size?[btn("Zoom out",b=>{overview=!overview;b.textContent=overview?"Zoom in":"Zoom out";aim=null;cv.focus()})]:[]),...(inMatch?[btn("Standings",showStandings),...(SUPA?[chatButton()]:[])]:[btn("Restart hole",()=>{st.scores.length=st.hole;load(st.hole);cv.focus()})])]:[]));
 }
 function hud(){
   const h=course[st.hole],tot=st.scores.reduce((a,b)=>a+b,0);
@@ -795,7 +805,7 @@ function board(final){
 function showStandings(){panel("Standings",`Lobby ${M.code}`,[board(false),["Keep playing",()=>$("over").hidden=true]]);poll()}
 function showResults(){
   const stay=()=>{$("over").hidden=true;menu()};
-  panel("Results",`Lobby ${M.code}`,[board(true),["Menu",stay],["Leave lobby",()=>leaveMatch(menu)]]);poll();
+  panel("Results",`Lobby ${M.code}`,[board(true),...(SUPA?[chatRoom()]:[]),["Menu",stay],["Leave lobby",()=>leaveMatch(menu)]]);poll();
 }
 /* ghosts: positions travel over Supabase Realtime's broadcast channel, nothing is stored */
 let net=null,hold=null; /* hold: the wait after a hole, kept while you hide its screen to spectate */
@@ -811,6 +821,7 @@ function netOpen(code){
     if(m.topic!==c.topic)return;
     if(m.event==="phx_reply"&&m.payload?.status==="ok")c.ready=true;
     if(m.event==="phx_error"||m.event==="phx_close")c.ws.close();
+    if(m.event==="broadcast"&&m.payload?.event==="chat")return gotChat(m.payload.payload);
     if(m.event!=="broadcast"||m.payload?.event!=="ball")return;
     const b=m.payload.payload;
     if(!b||typeof b.g!=="string"||![b.h,b.x,b.y].every(Number.isFinite))return;
@@ -819,17 +830,71 @@ function netOpen(code){
     if(b.d&&!old?.done&&hold)poll(); /* someone just sank theirs */
   };
 }
+/* chat: sent over the same channel as the ghost balls and stored nowhere. One box is moved between
+   the lobby, the wait after a hole, the results and its own window, so a half-typed message survives */
+let chatLog=[],chatFor="",unread=0,chatSent=0;
+const chatEl=document.createElement("div"),chatList=document.createElement("div"),chatInput=document.createElement("input"),chatNote=document.createElement("small");
+chatEl.className="chat";chatList.className="chatlog";chatList.setAttribute("role","log");
+chatInput.maxLength=80;chatInput.placeholder="Say something...";chatInput.setAttribute("aria-label","Chat message");chatInput.autocomplete="off";chatInput.enterKeyHint="send";
+{const line=document.createElement("div");line.className="chatsend";line.append(chatInput,btn("Send",sendChat));chatEl.append(chatList,line,chatNote)}
+chatInput.onkeydown=e=>{e.stopPropagation();if(e.key==="Enter"){e.preventDefault();sendChat()}};
+const chatShown=()=>chatEl.isConnected&&!$("over").hidden&&chatEl.offsetParent!==null;
+const chatLabel=()=>unread?`Chat (${unread})`:"Chat";
+function chatButton(){const b=btn(chatLabel(),openChat);b.id="chatbtn";return b}
+const chatRelabel=()=>{const b=$("chatbtn");if(b)b.textContent=chatLabel()};
+function chatRoom(){
+  if(M&&chatFor!==M.code){chatFor=M.code;chatLog=[];unread=0;chatInput.value="";chatNote.textContent="";chatPaint()}
+  return chatEl;
+}
+function chatPaint(){
+  chatList.replaceChildren(...chatLog.map(m=>{
+    const d=document.createElement("div"),who=document.createElement("b");if(m.me)d.className="me";
+    who.textContent=m.me?"You":m.name;d.append(...(ownerName(m.name)?[ownerTag()]:[]),who," "+m.text);return d}));
+  if(!chatLog.length){const p=document.createElement("em");p.textContent="No messages yet.";chatList.append(p)}
+  chatList.scrollTop=chatList.scrollHeight;
+}
+function chatAdd(m){
+  chatRoom();chatLog.push(m);if(chatLog.length>50)chatLog.shift();chatPaint();
+  if(m.me||chatShown())return;
+  unread++;chatRelabel();sfx("click");
+  const t=$("toast");t.textContent=`${m.name}: ${m.text}`;t.hidden=false;clearTimeout(t.timer);t.timer=setTimeout(()=>t.hidden=true,4000);
+}
+function chatSeen(){unread=0;chatRelabel();$("toast").hidden=true;chatList.scrollTop=chatList.scrollHeight}
+function openChat(){chatRoom();panel("Chat",`Lobby ${M.code}`,[chatEl,["Back",()=>$("over").hidden=true]]);chatSeen();poll()}
+function sendChat(){
+  const text=chatInput.value.trim().slice(0,80);if(!text||!M)return;
+  if(rude(text))return chatNote.textContent="That message isn't allowed.";
+  if(clock()-chatSent<.8)return chatNote.textContent="Slow down a little.";
+  if(!net?.ready||net.ws.readyState!==1)return chatNote.textContent="Still connecting. Try again in a moment.";
+  const name=M.state?.players.find(p=>p.me)?.name||read("golfNick")||prof.name;
+  chatSent=clock();chatNote.textContent="";chatInput.value="";
+  net.send("broadcast",{type:"broadcast",event:"chat",payload:{g:ghostId,n:name,t:text}});
+  chatAdd({name,text,me:true});
+}
+/* only people in the lobby are shown. A newcomer may not be in our list yet, so ask once more before dropping */
+const chatHeard=new Map();
+function gotChat(b,retry){
+  if(!M||!b||typeof b.g!=="string"||typeof b.n!=="string"||typeof b.t!=="string")return;
+  const name=b.n.slice(0,16),text=b.t.trim().slice(0,80);if(!text||rude(text)||rude(name))return;
+  if(!M.state?.players.some(p=>!p.me&&p.name===name)){if(!retry){const code=M.code;poll();setTimeout(()=>{if(M?.code===code)gotChat(b,true)},3000)}return}
+  if(clock()-(chatHeard.get(b.g)??-9)<.4&&!retry)return;
+  chatHeard.set(b.g,clock());chatAdd({name,text});
+}
 /* called every frame: keeps the channel open during a match and reports where your ball is */
 function netTick(){
   if(hold&&!(inMatch&&M===hold.mine&&st.hole===hold.at&&done))hold=null;
   const bar=$("watch"),watching_=!!hold&&mode==="play"&&$("over").hidden;
   if(bar.hidden===watching_)bar.hidden=!watching_;
   if(watching_&&$("watchtext").textContent!==hold.text)$("watchtext").textContent=hold.text;
-  if(!(SUPA&&inMatch&&M)){if(net){net.ws?.close();net=null;ghosts.clear()}return}
+  if(!$("toast").hidden&&!M)$("toast").hidden=true;
+  if(unread&&chatShown())chatSeen();
+  /* open during a match, and in the lobby or wherever the chat is on screen */
+  if(!(SUPA&&M&&(inMatch||watching()||chatShown()))){if(net){net.ws?.close();net=null;ghosts.clear()}return}
   const now=clock();
   if(!net||net.code!==M.code||(!net.ws||net.ws.readyState===3)&&now-net.at>3){net?.ws?.close();netOpen(M.code)}
   if(!net.ready||net.ws.readyState!==1)return;
   if(now-net.beat>20){net.beat=now;net.send("heartbeat",{},"phoenix")}
+  if(!inMatch)return;
   const state=`${st.hole},${moving},${done}`;
   if(state!==net.last||now-net.sent>(moving?.16:2)){
     net.last=state;net.sent=now;
@@ -876,10 +941,10 @@ function gate(hole){
   }};
   /* hiding shows the whole course, so you can watch wherever the others are */
   const hide=btn("Hide and watch",()=>{$("over").hidden=true;overview=true});
-  box.append(status,scores,hide,skip,btn("Exit to menu",()=>{$("over").hidden=true;menu()}));
+  box.append(status,scores,...(SUPA?[chatRoom()]:[]),hide,skip,btn("Exit to menu",()=>{$("over").hidden=true;menu()}));
   mpLive=hold=live;live.draw();return box;
 }
-$("watchshow").onclick=()=>{if(!hold)return;mpLive=hold;panel(`Hole ${hold.at+1} done`,"",[hold.el]);hold.draw();poll()};
+$("watchshow").onclick=()=>{if(!hold)return;mpLive=hold;if(SUPA)hold.el.insertBefore(chatRoom(),hold.el.children[2]);panel(`Hole ${hold.at+1} done`,"",[hold.el]);hold.draw();poll()};
 function playMatch(){
   const n=M.scores.length;
   if(n>=HOLES.length){if(mode!=="menu")menu();return showResults()}
@@ -909,7 +974,7 @@ function lobbyRoom(sent){
   }};
   mpLive=live;start.hidden=true;
   const copyIt=btn("Copy code",b=>navigator.clipboard?.writeText(M.code).then(()=>b.textContent="Copied",()=>b.textContent="Couldn't copy"));
-  panel("Lobby",typeof sent==="string"?sent:"Friends join with this code. Up to 8 players.",[code,copyIt,...(SUPA&&session?[["Invite friends",inviteList]]:[]),list,start,["Leave lobby",()=>leaveMatch(multiplayer)]]);
+  panel("Lobby",typeof sent==="string"?sent:"Friends join with this code. Up to 8 players.",[code,copyIt,...(SUPA&&session?[["Invite friends",inviteList]]:[]),list,start,...(SUPA?[chatRoom()]:[]),["Leave lobby",()=>leaveMatch(multiplayer)]]);
   live.draw();poll();
 }
 function multiplayer(){
@@ -1147,6 +1212,7 @@ function lobby(){
 }
 /* newest first: add an entry here with every update, the top one is the version shown on the menu */
 const VERSIONS=[
+  ["1.29","Jan 1",["Multiplayer chat: in the lobby, between holes, on the results and from a Chat button while you play"]],
   ["1.28","Dec 31",["The owner can set the difficulty of any online level"]],
   ["1.27","Dec 31",["Four new difficulties: Beginner, Insane, Extreme and Nightmare"]],
   ["1.26","Dec 31",["Level difficulty now shows how hard it is to make par, not how high par is","A level page shows how often a test player made par"]],
