@@ -162,6 +162,12 @@ input,select,textarea{font:14px Inter,system-ui,sans-serif;background:var(--card
 .lv{width:100%;border:0;border-bottom:2px solid #10245c;text-align:left;color:#fff;cursor:pointer;font:inherit}
 .lv .view{margin-left:auto;background:#ffd23f;color:#062a4d;border:2px solid #10245c;border-radius:10px;padding:8px 14px;font-weight:700}
 #browse .lv{font-weight:400}
+#tlist{display:grid;gap:6px;text-align:left;margin-bottom:10px;max-height:max(80px,calc(100vh - 250px));overflow-y:auto}
+#tlist>div{display:flex;align-items:center;gap:10px;padding:5px 8px;border-radius:10px;background:#00000030}
+#tlist>div:not(.got){opacity:.65}
+#tlist canvas{width:40px;height:40px;flex:none}
+#tlist b{display:block;font-size:14px}
+#tlist span{font-size:12px}
 #over{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:#0006;padding:16px}
 #lobby{position:fixed;inset:0;z-index:3;overflow:auto;display:flex;flex-direction:column;justify-content:space-between;gap:14px;color:#fff;font-family:Fredoka,system-ui,sans-serif;background:#2a9be8;padding-top:calc(env(safe-area-inset-top,0px) + 14px);padding-bottom:0}
 #lobby>*{position:relative}
@@ -1093,6 +1099,7 @@ function lobby(){
 }
 /* newest first: add an entry here with every update, the top one is the version shown on the menu */
 const VERSIONS=[
+  ["1.25","Dec 31",["Every trophy now unlocks its own ball, club or sink effect","New rewards: Tennis, Blueprint and Champion balls; Bronze, Silver and Diamond clubs; Lightning and Supernova effects","The daily hole trophy is now Sink 50 holes"]],
   ["1.24","Dec 31",["Fixed: the sink effect picture no longer stays stuck on the Balls and Clubs sections","Fixed: switching ball pages no longer says White is equipped when it is not"]],
   ["1.23","Dec 31",["Fixed: a sink effect preview no longer keeps playing after you switch to another category"]],
   ["1.22","Dec 31",["Fixed: walls, sand, water and other dragged blocks can be placed in the editor again"]],
@@ -1173,6 +1180,8 @@ function sinkArt(c,name){
   else if(name==="Stars"){at("star",-4,3,21,"#ffd23f");at("star",16,-15,9,"#fff")}
   else if(name==="Bubbles"){for(const [px,py,r] of [[-8,6,15],[13,-7,11],[-9,-17,7]]){circle(px,py,r,"#bfeaff","#14708a",2);circle(px-r*.35,py-r*.35,r*.22,"#fff")}}
   else if(name==="Coins"){at("coin",-7,7,16,"#ffd23f");at("coin",12,-11,12,"#ffd23f")}
+  else if(name==="Lightning"){g.lineJoin="round";g.beginPath();[[4,-26],[-14,4],[-2,4],[-8,26],[15,-7],[2,-7],[11,-26]].forEach(([a,b])=>g.lineTo(a,b));g.closePath();g.fillStyle="#ffd23f";g.fill();g.strokeStyle="#10245c";g.lineWidth=3;g.stroke()}
+  else if(name==="Supernova"){for(let i=0;i<12;i++){const a=i/12*6.283,q=i%2?19:27;line(i%2?"#ff8a1f":"#ffd23f",3.5,()=>{g.moveTo(Math.cos(a)*9,Math.sin(a)*9);g.lineTo(Math.cos(a)*q,Math.sin(a)*q)})}circle(0,0,9,"#fff","#ff1493",3)}
   else if(name==="Rainbow"){["#e53935","#fb8c00","#fdd835","#43a047","#1e88e5","#8e44d8"].forEach((col,i)=>line(col,3.6,()=>g.arc(0,12,27-i*3.4,Math.PI,Math.PI*2)))}
   else if(name==="Vortex"){["#8d5cf6","#35c3ff","#10245c"].forEach((col,j)=>line(col,4,()=>{for(let i=0;i<=40;i++){const r=3+i*.6,a=i*.22+j*2.1;g[i?"lineTo":"moveTo"](Math.cos(a)*r,Math.sin(a)*r)}}))}
   else if(name==="Fireworks"){for(let i=0;i<10;i++){const a=i/10*6.283,col=PARTY[i%3];line(col,4,()=>{g.moveTo(Math.cos(a)*10,Math.sin(a)*10);g.lineTo(Math.cos(a)*25,Math.sin(a)*25)})}circle(0,0,5,"#ffd23f","#10245c",2)}
@@ -1185,7 +1194,7 @@ const LOCK='<svg viewBox="0 0 24 28" aria-hidden="true"><path d="M7 13V8a5 5 0 0
 function ballArt(c,name){const x=c.getContext("2d"),m=c.width/2,r=m-6;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);paintBall(x,m,m,r,name);x.lineWidth=c.width/18;x.strokeStyle="#111";x.beginPath();x.arc(m,m,r,0,7);x.stroke()}
 function ballShop(){
   PAGES??=[["ball",Object.keys(BALLS).filter(n=>!BALLS[n][2])],["ball",Object.keys(BALLS).filter(n=>BALLS[n][2])],["club",Object.keys(CLUBS)],["sink",Object.keys(SINKS)]];
-  show("kit");$("info").textContent="";kitPick=prof.ball;kitPage=PAGES[1][1].includes(prof.ball)?1:0;kit();$("kit").scrollTop=0;
+  grant();show("kit");$("info").textContent="";kitPick=prof.ball;kitPage=PAGES[1][1].includes(prof.ball)?1:0;kit();$("kit").scrollTop=0;
 }
 function kitTurn(p){const was=kitPage;setTimeout(()=>turn("kgrid",Math.sign(p-was)));kitPage=(p+PAGES.length)%PAGES.length;const [type,names]=PAGES[kitPage],on=prof[KIND[type].on];kitPick=on;kit()} /* always picture what is equipped, even from the other ball page */
 const tabPages=()=>PAGES.map((p,i)=>i).filter(i=>PAGES[i][0]===PAGES[kitPage][0]);
@@ -1200,11 +1209,11 @@ function kit(){
     const has=prof[K.have].includes(n),on=prof[K.on]===n,b=btn("",()=>{kitPick=n;if(has){if(prof[K.on]!==n)sfx("equip");prof[K.on]=n;saveProf()}else sfx("no");kit();$("kgrid").querySelector('[aria-pressed="true"]')?.focus();if(type==="sink")preview($("kbig"),n)});
     const c=document.createElement("canvas");c.width=c.height=80;K.art(c,n);b.className="kcell"+(has?"":" locked")+(on?" on":"");
     b.append(c);if(!has)b.insertAdjacentHTML("beforeend",LOCK);
-    b.setAttribute("aria-pressed",kitPick===n);b.setAttribute("aria-label",n+" "+(K.word||type)+(on?", equipped":has?", owned":", locked, "+all[n][0]+" coins"));return b}));
+    b.setAttribute("aria-pressed",kitPick===n);b.setAttribute("aria-label",n+" "+(K.word||type)+(on?", equipped":has?", owned":", locked, "+(trophyFor(type,n)?"trophy reward":all[n][0]+" coins")));return b}));
   const hint=$("khint"),say=text=>{const e=document.createElement("span");e.textContent=text;return e};
   if(own){
     hint.replaceChildren(say(`${kitPick} ${K.word||type} equipped. Tap`));hint.insertAdjacentHTML("beforeend",LOCK);hint.append(say("for more info!"));
-  }else hint.replaceChildren(say(`The ${kitPick} ${K.word||type} is sold in the Shop for ${price} coins.`));
+  }else{const won=trophyFor(type,kitPick);hint.replaceChildren(say(won?`The ${itemName(type,kitPick)} is the reward for the "${won[0]}" trophy.`:`The ${kitPick} ${K.word||type} is sold in the Shop for ${price} coins.`))}
   const label=["Color balls","Pattern balls","Clubs","Sink effects"];
   const t=tabPages();for(const id of ["kprev","knext","kdots"])$(id).style.visibility=t.length>1?"":"hidden";
   $("kdots").replaceChildren(...t.map(i=>{const b=btn("",()=>kitTurn(i));b.setAttribute("aria-label",label[i]+" page");b.setAttribute("aria-pressed",i===kitPage);return b}));
@@ -1247,11 +1256,31 @@ function profile(){
 function stats(){
   panel("Stats",`Putts: ${prof.putts}. Holes sunk: ${prof.sunk}. Holes in one: ${prof.aces}. Splashes: ${prof.splashes}. Saved levels: ${levels.length}.`,[["Done",close]]);
 }
+/* each trophy: its name, whether it is earned, and the reward only it gives */
+function trophyList(){
+  return[["First sink",prof.sunk>0,"ball","Tennis"],["Hole in one",prof.aces>0,"sink","Lightning"],["Finish the front nine",st.best!=null,"club","Bronze"],["Finish the back nine",bestOf("back")!=null,"club","Silver"],["Finish all 18",bestOf("all")!=null,"ball","Champion"],
+    ["Front nine at par or better",st.best!=null&&st.best<=FRONT.reduce((a,h)=>a+h.par,0),"club","Diamond"],["Save a level",levels.length>0,"ball","Blueprint"],[`Sink 50 holes`,prof.sunk>=50,"sink","Supernova"]];
+}
+const itemName=(type,n)=>n+" "+(KIND[type].word||type);
+const trophyFor=(type,n)=>trophyList().find(x=>x[2]===type&&x[3]===n);
+/* hand over any reward that is earned but not owned yet, and say which were new */
+function grant(){
+  const got=[];
+  for(const [,done,type,n] of trophyList()){const have=prof[KIND[type].have];if(done&&!have.includes(n)){have.push(n);got.push(itemName(type,n))}}
+  if(got.length)saveProf();
+  return got;
+}
 function trophies(){
-  const all=[["First sink",prof.sunk>0],["Hole in one",prof.aces>0],["Finish the front nine",st.best!=null],["Finish the back nine",bestOf("back")!=null],["Finish all 18",bestOf("all")!=null],["Front nine at par or better",st.best!=null&&st.best<=FRONT.reduce((a,h)=>a+h.par,0)],["Save a level",levels.length>0],["Beat a daily hole",!!prof.daily]];
-  const w=document.createElement("div");w.style.cssText="text-align:left;line-height:1.8;margin-bottom:8px";
-  for(const [n,got] of all){const d=document.createElement("div");d.textContent=(got?"★ ":"☆ ")+n;if(!got)d.style.opacity=.6;w.append(d)}
-  panel("Trophies",`${all.filter(x=>x[1]).length} of ${all.length} earned.`,[w,["Done",close]]);
+  grant();
+  const all=trophyList(),w=document.createElement("div");w.id="tlist";
+  for(const [name,done,type,n] of all){
+    const row=document.createElement("div"),c=document.createElement("canvas"),text=document.createElement("div"),head=document.createElement("b"),sub=document.createElement("span");
+    row.className=done?"got":"";c.width=c.height=80;c.setAttribute("aria-hidden","true");KIND[type].art(c,n);
+    head.textContent=(done?"\u2605 ":"\u2606 ")+name;
+    sub.textContent=(done?"Unlocked: ":"Reward: ")+itemName(type,n)+(!done&&name.startsWith("Sink 50")?` (${prof.sunk}/50)`:"");
+    text.append(head,sub);row.append(c,text);w.append(row);
+  }
+  panel("Trophies",`${all.filter(x=>x[1]).length} of ${all.length} earned. Equip rewards in My ball.`,[w,["Done",close]]);
 }
 function settings(){
   panel("Settings","",[["Music: "+(prof.music?"on":"off"),()=>{prof.music=!prof.music;saveProf();if(prof.music)wake();settings()}],["Sound effects: "+(prof.sound?"on":"off"),()=>{prof.sound=!prof.sound;saveProf();settings()}],["Extra effects: "+(prof.effects?"on":"off"),()=>{prof.effects=!prof.effects;saveProf();setCalm();settings()}],["Done",close]]);
@@ -1294,7 +1323,7 @@ function finish(){
     if(!roundKey(course)&&!h.daily&&!h.practice){const k=bestKey(h);prof.levelBests={...prof.levelBests,[k]:Math.min(n,prof.levelBests?.[k]??n)}}
     prof.sunk++;if(n===1)prof.aces++;if(h.daily)prof.daily=h.daily;saveProf();
   }
-  const later=(...a)=>pending={at:t+(calm?0:1.1),run:()=>panel(a[0],earned?`${a[1]} +${earned} coins.`:a[1],a[2])};
+  const later=(...a)=>{const won=grant(),more=(earned?` +${earned} coins.`:"")+(won.length?` Trophy reward unlocked: ${won.join(", ")}!`:"");pending={at:t+(calm?0:1.1),run:()=>panel(a[0],a[1]+more,a[2])}};
   if(!restoring){sfx("cup");sfx(n===1?"ace":d<0?"good":d===0?"par":"over");if(earned)sfx("coins")}
   const name=n===1?"Hole in one!":d<=-2?"Eagle!":d===-1?"Birdie!":d===0?"Par":d===1?"Bogey":d===2?"Double bogey":`${d} over`;
   const text=`${n} ${n===1?"stroke":"strokes"} on a par ${h.par}.`;
@@ -2031,9 +2060,12 @@ function fit(){const s=$("stage"),k=Math.max(.2,Math.min(s.clientWidth/W,s.clien
 /* name: [price, main color, pattern, second color] */
 const BALLS={White:[0,"#ffffff"],Sunshine:[50,"#ffe14d"],Coral:[50,"#ff6b5e"],Sky:[75,"#5fd0ff"],Lime:[75,"#a8f05a"],Grape:[100,"#c58bff"],
 Stripe:[150,"#ffffff","stripe","#e53935"],"Beach ball":[200,"#ffffff","beach"],"Eight ball":[250,"#161616","eight"],
-Melon:[300,"#ff5c6c","melon","#2e9e47"],Galaxy:[400,"#35206e","galaxy"],Rainbow:[600,"#ff5c6c","rainbow"],Gold:[1000,"#ffc928","gold"]};
+Melon:[300,"#ff5c6c","melon","#2e9e47"],Galaxy:[400,"#35206e","galaxy"],Rainbow:[600,"#ff5c6c","rainbow"],Gold:[1000,"#ffc928","gold"],
+/* price 0 and not owned from the start: trophy rewards, never sold */
+Tennis:[0,"#d4f23a","tennis"],Blueprint:[0,"#1d6fe0","blueprint"],Champion:[0,"#10245c","champion"]};
 /* clubs: [price, head color, edge color, grip color, head shape]. Looks only, every club hits the same */
-const CLUBS={Classic:[0,"#aeb9c6","#10245c","#c62828","blade"],Wooden:[100,"#c98a4b","#4a2408","#2e7d32","mallet"],Candy:[150,"#ff6fb5","#6b1142","#35c3ff","mallet"],Midnight:[250,"#2b2d42","#000000","#8d5cf6","fang"],Ice:[300,"#bff3ff","#14708a","#1e88e5","blade"],Lava:[400,"#ff6a1f","#5a1000","#222222","fang"],Gold:[800,"#ffc928","#7a5200","#10245c","mallet"]};
+const CLUBS={Classic:[0,"#aeb9c6","#10245c","#c62828","blade"],Wooden:[100,"#c98a4b","#4a2408","#2e7d32","mallet"],Candy:[150,"#ff6fb5","#6b1142","#35c3ff","mallet"],Midnight:[250,"#2b2d42","#000000","#8d5cf6","fang"],Ice:[300,"#bff3ff","#14708a","#1e88e5","blade"],Lava:[400,"#ff6a1f","#5a1000","#222222","fang"],Gold:[800,"#ffc928","#7a5200","#10245c","mallet"],
+Bronze:[0,"#cd7f32","#4a2408","#6b1142","blade"],Silver:[0,"#e8eef5","#4a5563","#222222","fang"],Diamond:[0,"#7ff3ff","#0b5d73","#ff1493","gem"]};
 /* a putter seen from above, striking face at x=0 and pointing +x */
 function paintClub(c,name){
   const [,head,edge,grip,shape]=CLUBS[name]||CLUBS.Classic;
@@ -2043,6 +2075,7 @@ function paintClub(c,name){
   c.beginPath();
   if(shape==="mallet"){c.moveTo(0,-12);c.lineTo(0,12);c.bezierCurveTo(-18,14,-18,-14,0,-12)}
   else if(shape==="fang")[[0,-13],[0,13],[-16,13],[-16,6],[-7,4],[-7,-4],[-16,-6],[-16,-13]].forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));
+  else if(shape==="gem")[[0,-9],[0,9],[-6,15],[-16,0],[-6,-15]].forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));
   else c.roundRect(-9,-12,9,24,3);
   c.closePath();c.fillStyle=head;c.fill();c.lineWidth=2;c.strokeStyle=edge;c.stroke();
   c.fillStyle="#ffffffd0";c.fillRect(-4,-9,2,18);
@@ -2059,6 +2092,9 @@ function paintBall(c,x,y,r,name){
   else if(kind==="melon"){c.strokeStyle=alt;c.lineWidth=r*.55;c.beginPath();c.arc(x,y,r,0,7);c.stroke();for(const [a,b] of [[-.25,-.1],[.25,0],[0,.3]])dot(a,b,.1,"#2b0a0a")}
   else if(kind==="galaxy"){dot(.3,.2,.6,"#7b3fbf");for(const [a,b,q] of [[-.4,-.3,.13],[.35,-.4,.09],[.1,.15,.11],[-.25,.45,.08],[.55,.3,.07]])dot(a,b,q,"#fff")}
   else if(kind==="rainbow")["#ff5c6c","#ffa53b","#ffe14d","#5ccf5c","#4fc3f7","#a970ff"].forEach((col,i)=>{c.fillStyle=col;c.fillRect(x-r,y-r+i*r/3,r*2,r/3+.5)});
+  else if(kind==="tennis"){c.strokeStyle="#fff";c.lineWidth=r*.16;for(const d of [-1,1]){c.beginPath();c.arc(x+d*r*1.25,y,r*.95,0,7);c.stroke()}}
+  else if(kind==="blueprint"){c.strokeStyle="#ffffffc0";c.lineWidth=r*.08;c.beginPath();for(const k of [-.5,0,.5]){c.moveTo(x+k*r,y-r);c.lineTo(x+k*r,y+r);c.moveTo(x-r,y+k*r);c.lineTo(x+r,y+k*r)}c.stroke()}
+  else if(kind==="champion"){c.fillStyle="#ffd23f";c.beginPath();for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,q=(i%2?.34:.76)*r;c.lineTo(x+Math.cos(a)*q,y+Math.sin(a)*q)}c.fill()}
   else if(kind==="gold"){dot(.25,.25,.7,"#e0a100");dot(-.35,-.35,.3,"#fff3b0")}
   else for(const [a,b] of [[.15,.3],[.42,0],[0,-.15]])dot(a,b,.13,"#00000030");
   c.restore();
@@ -2077,7 +2113,7 @@ function burst(x,y,n,colors,speed,life,size,kind="dot"){
 const ripple=(x,y,r,c,life,delay=0)=>{if(!calm)fx.push({kind:"ring",x,y,vx:0,vy:0,age:-delay,life,size:r,c})};
 function splash(x,y){ripple(x,y,30,"#fff",.7);ripple(x,y,42,"#c8ecff",.9,.15);burst(x,y,22,["#fff","#9fd8ff"],130,.6,3.5)}
 /* what happens when your ball drops in: [price]. Looks only */
-const SINKS={Confetti:[0],Fireworks:[150],Hearts:[150],Bubbles:[200],Stars:[250],Coins:[300],Rainbow:[400],Vortex:[500]};
+const SINKS={Confetti:[0],Fireworks:[150],Hearts:[150],Bubbles:[200],Stars:[250],Coins:[300],Rainbow:[400],Vortex:[500],Lightning:[0],Supernova:[0]};
 const PARTY=["#ffd23f","#ff3d2e","#4fc3f7","#fff","#ff8ad0"];
 /* d is strokes against par: the better the hole, the bigger the show */
 function sinkShow(name,x,y,d){
@@ -2102,6 +2138,15 @@ function sinkShow(name,x,y,d){
   }else if(name==="Rainbow"){
     ["#e53935","#fb8c00","#fdd835","#43a047","#1e88e5","#8e44d8"].forEach((c,i)=>add("arc",{size:78-i*8,c,life:1.5,age:-i*.05}));
     spray("dot",16,()=>({size:3,c:pick(PARTY),life:1}));
+  }else if(name==="Lightning"){
+    for(let j=0;j<n(5);j++){const top=any(-90,90),pts=[[x+top,y-150]];for(let i=1;i<6;i++)pts.push([x+top*(1-i/6)+any(-18,18),y-150+i*25]);pts.push([x,y]);
+      add("bolt",{pts,age:-j*.14,life:.42,c:j%2?"#fff":"#ffe14d"});ripple(x,y,34+j*6,"#ffe14d",.35,j*.14)}
+    spray("spark",24,()=>({life:any(.6,1.1),c:pick(["#ffe14d","#fff","#4fc3f7"])}));
+  }else if(name==="Supernova"){
+    ["#fff","#ffd23f","#ff8a1f","#ff1493","#8d5cf6"].forEach((c,i)=>ripple(x,y,45+i*22,c,.8,i*.09));
+    for(let i=0;i<n(36);i++){const a=i/36*6.283,v=i%2?260:170;add("spark",{vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1.2,c:pick(["#fff","#ffd23f","#ff8a1f"])})}
+    spray("star",18,()=>({age:-any(.1,.4),life:any(1,1.6),size:any(5,11),c:pick(["#fff","#ffd23f","#ff8ad0"])}));
+    add("dot",{size:24,life:.5,c:"#fff"});
   }else if(name==="Vortex"){
     for(let i=0;i<n(36);i++)add("swirl",{cx:x,cy:y,turn:i*.7,size:any(2.5,5),reach:any(40,95),age:-i*.008,life:1.1,c:pick(["#8d5cf6","#35e0e6","#fff"])});
     ripple(x,y,60,"#8d5cf6",.5,.9);
@@ -2126,6 +2171,7 @@ function effects(dt){
     else if(p.kind==="confetti"){p.vy+=190*dt;g.save();g.translate(p.x,p.y);g.rotate(p.age*9+p.size);g.fillStyle=p.c;g.fillRect(-4,-2*Math.abs(Math.sin(p.age*12)),8,4*Math.abs(Math.sin(p.age*12))+1);g.restore()}
     else if(p.kind==="spark"){p.vy+=60*dt;g.strokeStyle=p.c;g.lineWidth=3;g.beginPath();g.moveTo(p.x,p.y);g.lineTo(p.x-p.vx*.07,p.y-p.vy*.07);g.stroke()}
     else if(p.kind==="arc"){g.strokeStyle=p.c;g.lineWidth=8;g.beginPath();g.arc(p.x,p.y,p.size,Math.PI,Math.PI*(1+Math.min(1,k*2.5)));g.stroke()}
+    else if(p.kind==="bolt"){g.globalAlpha=Math.floor(p.age*22)%3===1?.5:1;g.lineJoin="round";for(const [w,col] of [[8,"#10245c"],[4,p.c]]){g.lineWidth=w;g.strokeStyle=col;g.beginPath();p.pts.forEach(([a,b])=>g.lineTo(a,b));g.stroke()}}
     else if(p.kind==="swirl"){const r=p.reach*(1-k),a=p.turn+k*9;g.globalAlpha=1;circle(p.cx+Math.cos(a)*r,p.cy+Math.sin(a)*r,p.size*(1-k*.6),p.c)}
     else if(["heart","star","bubble","coin"].includes(p.kind))sinkShape(p,k);
     else circle(p.x,p.y,p.size*(1-k*.6),p.c);
@@ -2260,6 +2306,7 @@ function frame(now){
 }
 function start(d){
   try{const raw=JSON.parse(localStorage.getItem("golfLevels"));levels=raw.map(l=>{try{return{...clean(l),id:l.id,beaten:l.beaten}}catch(e){return null}}).filter(Boolean)}catch(e){}
+  grant(); /* rewards for trophies earned before they gave anything */
   if(d.st){st=d.st;draft=d.draft;course=ROUNDS[d.round]?.[1]||d.course||FRONT;testing=d.testing;levels=d.levels||levels;
     if(d.mode==="edit")edit();else if(d.mode==="play"){load(st.hole,false);if(st.scores[st.hole]!=null){restoring=true;finish();restoring=false}}else menu();
   }else menu();
