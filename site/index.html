@@ -162,6 +162,7 @@ input,select,textarea{font:14px Inter,system-ui,sans-serif;background:var(--card
 .lv{width:100%;border:0;border-bottom:2px solid #10245c;text-align:left;color:#fff;cursor:pointer;font:inherit}
 .lv .view{margin-left:auto;background:#ffd23f;color:#062a4d;border:2px solid #10245c;border-radius:10px;padding:8px 14px;font-weight:700}
 #browse .lv{font-weight:400}
+.dlist{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}.dlist button:last-child{grid-column:1/-1}
 #tlist{display:grid;gap:6px;text-align:left;margin-bottom:10px;max-height:max(80px,calc(100vh - 250px));overflow-y:auto}
 #tlist>div{display:flex;align-items:center;gap:10px;padding:5px 8px;border-radius:10px;background:#00000030}
 #tlist>div:not(.got){opacity:.65}
@@ -1146,6 +1147,7 @@ function lobby(){
 }
 /* newest first: add an entry here with every update, the top one is the version shown on the menu */
 const VERSIONS=[
+  ["1.28","Dec 31",["The owner can set the difficulty of any online level"]],
   ["1.27","Dec 31",["Four new difficulties: Beginner, Insane, Extreme and Nightmare"]],
   ["1.26","Dec 31",["Level difficulty now shows how hard it is to make par, not how high par is","A level page shows how often a test player made par"]],
   ["1.25","Dec 31",["Every trophy now unlocks its own ball, club or sink effect","New rewards: Tennis, Blueprint and Champion balls; Bronze, Silver and Diamond clubs; Lightning and Supernova effects","The daily hole trophy is now Sink 50 holes"]],
@@ -1531,6 +1533,20 @@ async function askOwner(){
   if(!session||ownerAsked===session.uid)return;
   try{owner=(await social("golf_is_owner"))===true;ownerAsked=session.uid}catch(e){}
 }
+function pickDifficulty(id,level){
+  const shut=()=>$("over").hidden=true,now=chosen.get(level)??null;
+  const set=word=>async()=>{
+    const at=panelId;
+    try{
+      await social("golf_admin_set_difficulty",{p_id:id,p_difficulty:word});
+      if(word)chosen.set(level,word);else chosen.delete(level);
+      if(onPanel(at)){shut();if(mode==="level")levelPage(viewing)}
+    }catch(x){if(onPanel(at))$("op").textContent=/golf_admin_set_difficulty|difficulty/.test(x.message)?"Run difficulty.sql in Supabase first, then try again.":why(x)}
+  };
+  const list=document.createElement("div");list.className="dlist";
+  for(const [word,value] of [...WORDS.map(w=>[w[1],w[1]]),["Automatic",null]]){const b=btn((value===now?"\u2714 ":"")+word,set(value));b.setAttribute("aria-pressed",value===now);list.append(b)}
+  panel("Difficulty","Pick one, or Automatic to use the test player.",[list,["Cancel",shut]]);
+}
 function renameLevel(e,again){
   const i=document.createElement("input");i.maxLength=24;i.value=e.level.name;i.setAttribute("aria-label","New level name");
   const shut=()=>$("over").hidden=true;
@@ -1569,10 +1585,10 @@ async function ownerTools(){
 }
 function publishedRows(found,again){
   const all=[];
-  for(const x of found)try{all.push({id:+x.id,owner:x.owner,author:String(x.author).slice(0,16),level:clean(JSON.parse(x.data))})}catch(e){}
+  for(const x of found)try{const level=clean(JSON.parse(x.data));if(WORDS.some(w=>w[1]===x.difficulty))chosen.set(level,x.difficulty);all.push({id:+x.id,owner:x.owner,author:String(x.author).slice(0,16),level})}catch(e){}
   return all.map(e=>()=>{
     const actions=[["Play",()=>playCourse([copy(e.level)])],["Save",b=>{levels.push(copy(e.level));store("golfLevels",levels);b.textContent="Saved";b.disabled=true}]];
-    if(owner)actions.push(["Rename",()=>renameLevel(e,again)],["Delete",async b=>{
+    if(owner)actions.push(["Difficulty",()=>pickDifficulty(e.id,e.level)],["Rename",()=>renameLevel(e,again)],["Delete",async b=>{
       if(b.textContent!=="Sure?"){b.textContent="Sure?";return}
       try{await social("golf_admin_delete_level",{p_id:e.id});if(b.isConnected)again()}catch(err){b.textContent="Failed"}
     }]);
@@ -1596,7 +1612,7 @@ function playerLevels(id,name,reopen){
   const load=async()=>{
     openList({...screen,empty:"Loading..."});const at=shows,here=()=>at===shows&&mode==="browse";
     try{
-      const found=await supa("?select=id,name,author,data,owner&order=created_at.desc&limit=100&owner=eq."+encodeURIComponent(id));
+      const found=await supa("?select=*&order=created_at.desc&limit=100&owner=eq."+encodeURIComponent(id));
       if(here())openList({...screen,empty:"No published levels.",entries:publishedRows(found,load)});
     }catch(e){if(here())openList({...screen,empty:"Couldn't load levels. Check your internet and try again.",foot:[["Try again",load]]})}
   };
@@ -1614,7 +1630,7 @@ async function online(mine){
   if(SUPA){
     try{
       const q=c=>"?select="+c+"&order=created_at.desc&limit=100";
-      const found=await (own?supa(q("id,name,author,data,owner")+"&owner=eq."+session.uid):supa(q("id,name,author,data,owner")).catch(()=>supa(q("name,author,data")))); /* the second form is for a database without accounts yet */
+      const found=await (own?supa(q("*")+"&owner=eq."+session.uid):supa(q("*")).catch(()=>supa(q("name,author,data")))); /* the second form is for a database without accounts yet */
       if(!here())return;
       openList({...screen,empty:none,foot,entries:publishedRows(found,again)});
     }catch(e){fail("Couldn't load online levels. Check your internet and try again.")}
@@ -1908,13 +1924,16 @@ const WORDS=[[.95,"Beginner","#35c3ff"],[.8,"Easy","#4fd14f"],[.65,"Medium","#ff
 const FLAG=`<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M14 34V6" stroke="#10245c" stroke-width="4" fill="none"/><path d="M16 7l18 7-18 8z" fill="#fff" stroke="#10245c" stroke-width="2"/><ellipse cx="17" cy="34" rx="10" ry="3" fill="#10245c"/></svg>`;
 let ratings={};try{ratings=JSON.parse(localStorage.getItem("golfRatings"))||{}}catch(e){}
 const rateKey=level=>bestKey(level)+":"+level.par,chance=r=>Math.round(r*100)+"%";
+/* difficulties the owner picked by hand; these win over the test player */
+const chosen=new WeakMap();
 const rateQueue=new Map();let rating=null,rater;
 function paintBadge(d,r){
-  const [,word,color]=r==null?[0,"Rating...","#8a93a6"]:WORDS.find(w=>r>=w[0]);
+  const [,word,color]=typeof r==="string"?WORDS.find(w=>w[1]===r):r==null?[0,"Rating...","#8a93a6"]:WORDS.find(w=>r>=w[0]);
   d.innerHTML=`<i style="background:${color}">${FLAG}</i>`;d.append(word);
 }
 function badge(level){
   const d=document.createElement("div"),k=rateKey(level);d.className="badge";d.dataset.k=k;
+  if(chosen.has(level)){delete d.dataset.k;paintBadge(d,chosen.get(level));return d}
   paintBadge(d,ratings[k]);
   if(ratings[k]==null){if(k!==rating){rateQueue.delete(k);rateQueue.set(k,level)}setTimeout(rateNext)}
   return d;
@@ -1960,7 +1979,8 @@ function levelPage(v){
   show("level");$("info").textContent="";$("lname").textContent=safeName(level.name);$("lby").textContent="By "+author;
   if(SUPA&&session&&v.owner){const b=btn("By "+author+" · View profile",()=>viewProfile(v.owner,()=>$("over").hidden=true));$("lby").replaceChildren(b)}
   $("ldiff").replaceChildren(badge(level));
-  $("lstats").replaceChildren(...[["Par",level.par],["Size",["Standard","Large","Huge"][level.size||0]],["Hazards",hazards],["Obstacles",extras],["Test player made par",ratings[rateKey(level)]==null?"...":chance(ratings[rateKey(level)])]].flatMap(([k,x])=>{const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=k;dd.textContent=x;if(k.startsWith("Test")){dd.className="chance";dd.dataset.k=rateKey(level)}return[dt,dd]}));
+  if(chosen.has(level)&&ratings[rateKey(level)]==null){rateQueue.set(rateKey(level),level);setTimeout(rateNext)}
+  $("lstats").replaceChildren(...[["Par",level.par],["Size",["Standard","Large","Huge"][level.size||0]],["Hazards",hazards],["Obstacles",extras],...(chosen.has(level)?[["Difficulty set by","The owner"]]:[]),["Test player made par",ratings[rateKey(level)]==null?"...":chance(ratings[rateKey(level)])]].flatMap(([k,x])=>{const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=k;dd.textContent=x;if(k.startsWith("Test")){dd.className="chance";dd.dataset.k=rateKey(level)}return[dt,dd]}));
   const best=prof.levelBests?.[bestKey(level)];
   $("lbest").textContent=best==null?"No best score yet":`Your best: ${best} ${best===1?"stroke":"strokes"} (${rel(best-level.par)})`;
   const tune=TUNES[level.song]||TUNES.course;
