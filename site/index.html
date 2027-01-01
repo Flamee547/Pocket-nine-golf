@@ -482,16 +482,16 @@ function bounce(b,px,py,min,e){
   return 0;
 }
 /* advance one tick; returns "sink", "water", "stop", "hit" or "" */
-function step(b,h,t){
+function step(b,h,t,dt=DT){
   let ev="";
   const sand=(h.sand||[]).some(r=>inRect(b.x,b.y,r));
   let onSlope=false;
-  for(const s of h.slopes||[])if(inRect(b.x,b.y,s)){b.vx+=s[4]*DT;b.vy+=s[5]*DT;onSlope=true;}
+  for(const s of h.slopes||[])if(inRect(b.x,b.y,s)){b.vx+=s[4]*dt;b.vy+=s[5]*dt;onSlope=true;}
   let v=Math.hypot(b.vx,b.vy);
   const ice=(h.ice||[]).some(r=>inRect(b.x,b.y,r));
-  if(v>0){const n=Math.max(0,v-((sand?4:ice?.15:.9)*v+(sand?220:ice?12:55))*DT);b.vx*=n/v;b.vy*=n/v;v=n;}
-  b.x+=b.vx*DT;b.y+=b.vy*DT;
-  for(const [x1,y1,x2,y2] of segments(h,t)){
+  if(v>0){const n=Math.max(0,v-((sand?4:ice?.15:.9)*v+(sand?220:ice?12:55))*dt);b.vx*=n/v;b.vy*=n/v;v=n;}
+  b.x+=b.vx*dt;b.y+=b.vy*dt;
+  for(const [x1,y1,x2,y2] of h.segs||segments(h,t)){
     const ax=x2-x1,ay=y2-y1,k=Math.max(0,Math.min(1,((b.x-x1)*ax+(b.y-y1)*ay)/(ax*ax+ay*ay)));
     if(bounce(b,x1+ax*k,y1+ay*k,R+5,.78)>40)ev="hit";
   }
@@ -504,16 +504,63 @@ function step(b,h,t){
   }
   for(const [x,y,r] of h.bumpers||[])if(bounce(b,x,y,R+r,1.05)>20)ev="hit";
   const [lw,lh]=dims(h);b.x=Math.max(12+R,Math.min(lw-12-R,b.x));b.y=Math.max(12+R,Math.min(lh-12-R,b.y));
-  if([...(h.water||[]),...(h.lava||[])].some(r=>inRect(b.x,b.y,r)))return "water";
+  if(h.water?.some(r=>inRect(b.x,b.y,r))||h.lava?.some(r=>inRect(b.x,b.y,r)))return "water";
   const dx=h.cup[0]-b.x,dy=h.cup[1]-b.y,d=Math.hypot(dx,dy);
   v=Math.hypot(b.vx,b.vy);
   if(d<CUP){
     if(v<270)return "sink";
-    b.vx+=dx*14*DT*10;b.vy+=dy*14*DT*10; /* lip out */
+    b.vx+=dx*14*dt*10;b.vy+=dy*14*dt*10; /* lip out */
   }
   b.slow=v<6?(b.slow||0)+1:0;
   if(b.slow>30||(v<6&&!onSlope))return "stop";
   return ev;
+}
+/* how hard is par? a simulated player with slightly shaky aim plays the level many times */
+function* rateLevel(h,players=32){
+  const [lw,lh]=dims(h);
+  if(!h.movers?.length)h={...h,segs:segments(h,0)}; /* walls never move here, so work them out once */
+  const C=16,nx=Math.ceil(lw/C),ny=Math.ceil(lh/C);
+  /* walking distance to the cup, going round walls and water */
+  const solid=(x,y)=>x<12+R||y<12+R||x>lw-12-R||y>lh-12-R||[...(h.water||[]),...(h.lava||[]),...(h.blocks||[])].some(r=>inRect(x,y,r));
+  const cross=(ax,ay,bx,by)=>(h.walls||[]).some(([x1,y1,x2,y2])=>{const d=(bx-ax)*(y2-y1)-(by-ay)*(x2-x1);if(!d)return false;const u=((x1-ax)*(y2-y1)-(y1-ay)*(x2-x1))/d,v=((x1-ax)*(by-ay)-(y1-ay)*(bx-ax))/d;return u>=0&&u<=1&&v>=0&&v<=1});
+  const dist=new Float64Array(nx*ny).fill(1e9),cell=(x,y)=>Math.min(ny-1,Math.max(0,y/C|0))*nx+Math.min(nx-1,Math.max(0,x/C|0));
+  const start=cell(h.cup[0],h.cup[1]),queue=[start];dist[start]=0;
+  for(let q=0;q<queue.length;q++){const i=queue[q],cx=i%nx,cy=i/nx|0;
+    for(const [dx,dy,c] of [[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.41],[1,-1,1.41],[-1,1,1.41],[-1,-1,1.41]]){
+      const x=cx+dx,y=cy+dy,j=y*nx+x;if(x<0||y<0||x>=nx||y>=ny||dist[i]+c*C>=dist[j])continue;
+      if(solid((x+.5)*C,(y+.5)*C)||cross((cx+.5)*C,(cy+.5)*C,(x+.5)*C,(y+.5)*C))continue;dist[j]=dist[i]+c*C;queue.push(j)}}
+  const left=p=>{const d=dist[cell(p.x,p.y)];return d<1e9?d:2000+Math.hypot(h.cup[0]-p.x,h.cup[1]-p.y)};
+  /* one shot, played out with the game's own physics */
+  const play=(from,a,p,t)=>{const b={x:from.x,y:from.y,vx:Math.cos(a)*p*MAX,vy:Math.sin(a)*p*MAX};
+    for(let i=0;i<1200;i++){const ev=step(b,h,t+=2*DT,2*DT); /* half the ticks of the real game: plenty for a rating */if(ev==="sink")return{in:true,x:b.x,y:b.y};if(ev==="water")return{wet:true,x:from.x,y:from.y};if(ev==="stop")break}
+    return{x:b.x,y:b.y}};
+  const score=r=>r.in?-1000:left(r)+(r.wet?600:0);
+  let seed=7;const random=()=>(seed=seed*16807%2147483647)/2147483647;
+  const wobble=()=>(random()+random()+random()-1.5)*2; /* roughly a bell curve, sd 1 */
+  const plans=new Map();
+  function* plan(from,t){
+    const key=(from.x/32|0)+","+(from.y/32|0)+","+t;if(plans.has(key))return plans.get(key);
+    const aim=Math.atan2(h.cup[1]-from.y,h.cup[0]-from.x),tries=[];
+    /* a wide search from the tee, a quicker one afterwards */
+    const wide=!plans.size,turns=wide?24:16;
+    for(let i=0;i<turns;i++)for(const p of wide?[.18,.32,.5,.72,1]:[.18,.36,.6,1]){const a=aim+i*2*Math.PI/turns;tries.push({a,p,s:score(play(from,a,p,t))});yield}
+    tries.sort((a,b)=>a.s-b.s);
+    /* of the best few, keep the one that still works when slightly off */
+    let best=null;
+    for(const c of tries.slice(0,6)){let s=c.s;for(const [da,dp] of [[.045,0],[-.045,0],[0,.07],[0,-.07]]){s+=score(play(from,c.a+da,Math.min(1,c.p*(1+dp)),t));yield}
+      if(!best||s<best.total)best={a:c.a,p:c.p,total:s}}
+    plans.set(key,best);return best;
+  }
+  let made=0;
+  for(let n=0;n<players;n++){
+    const t=h.movers?.length?[0,1.1,2.2,3.3][n%4]:0;let at={x:h.tee[0],y:h.tee[1]},strokes=0;
+    while(strokes<h.par){
+      const s=yield* plan(at,t),r=play(at,s.a+wobble()*.07,Math.max(.05,Math.min(1,s.p*(1+wobble()*.1))),t);yield;
+      strokes++;if(r.in){made++;break}
+      if(r.wet)strokes++;else at=r;
+    }
+  }
+  return made/players;
 }
 </script>
 <script>
@@ -1099,6 +1146,7 @@ function lobby(){
 }
 /* newest first: add an entry here with every update, the top one is the version shown on the menu */
 const VERSIONS=[
+  ["1.26","Dec 31",["Level difficulty now shows how hard it is to make par, not how high par is","A level page shows how often a test player made par"]],
   ["1.25","Dec 31",["Every trophy now unlocks its own ball, club or sink effect","New rewards: Tennis, Blueprint and Champion balls; Bronze, Silver and Diamond clubs; Lightning and Supernova effects","The daily hole trophy is now Sink 50 holes"]],
   ["1.24","Dec 31",["Fixed: the sink effect picture no longer stays stuck on the Balls and Clubs sections","Fixed: switching ball pages no longer says White is equipped when it is not"]],
   ["1.23","Dec 31",["Fixed: a sink effect preview no longer keeps playing after you switch to another category"]],
@@ -1854,11 +1902,44 @@ function clean(o){
 }
 const PAGE=10;
 let list={title:"",entries:[],page:0,empty:"",foot:[]};
-function badge(par){
-  const [word,color]=par<=2?["Easy","#4fd14f"]:par===3?["Medium","#ffb020"]:par===4?["Hard","#ff5c3c"]:["Expert","#9b59f6"];
-  const d=document.createElement("div");d.className="badge";
-  d.innerHTML=`<i style="background:${color}"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M14 34V6" stroke="#10245c" stroke-width="4" fill="none"/><path d="M16 7l18 7-18 8z" fill="#fff" stroke="#10245c" stroke-width="2"/><ellipse cx="17" cy="34" rx="10" ry="3" fill="#10245c"/></svg></i>`;
-  d.append(word);return d;
+/* difficulty is how often a test player with shaky aim makes par, not how big par is */
+const WORDS=[[.8,"Easy","#4fd14f"],[.6,"Medium","#ffb020"],[.35,"Hard","#ff5c3c"],[0,"Expert","#9b59f6"]];
+const FLAG=`<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M14 34V6" stroke="#10245c" stroke-width="4" fill="none"/><path d="M16 7l18 7-18 8z" fill="#fff" stroke="#10245c" stroke-width="2"/><ellipse cx="17" cy="34" rx="10" ry="3" fill="#10245c"/></svg>`;
+let ratings={};try{ratings=JSON.parse(localStorage.getItem("golfRatings"))||{}}catch(e){}
+const rateKey=level=>bestKey(level)+":"+level.par,chance=r=>Math.round(r*100)+"%";
+const rateQueue=new Map();let rating=null,rater;
+function paintBadge(d,r){
+  const [,word,color]=r==null?[0,"Rating...","#8a93a6"]:WORDS.find(w=>r>=w[0]);
+  d.innerHTML=`<i style="background:${color}">${FLAG}</i>`;d.append(word);
+}
+function badge(level){
+  const d=document.createElement("div"),k=rateKey(level);d.className="badge";d.dataset.k=k;
+  paintBadge(d,ratings[k]);
+  if(ratings[k]==null){if(k!==rating){rateQueue.delete(k);rateQueue.set(k,level)}setTimeout(rateNext)}
+  return d;
+}
+function rated(k,r){
+  ratings[k]=r;rating=null;
+  const all=Object.keys(ratings);for(const old of all.slice(0,all.length-300))delete ratings[old];
+  write("golfRatings",ratings);
+  for(const d of document.querySelectorAll(".badge"))if(d.dataset.k===k)paintBadge(d,r);
+  for(const d of document.querySelectorAll(".chance"))if(d.dataset.k===k)d.textContent=chance(r);
+  rateNext();
+}
+/* the test rounds run beside the game so menus stay smooth; newest request first, so what you are looking at comes first */
+function rateNext(){
+  if(rating!=null||!rateQueue.size)return;
+  const [k,level]=[...rateQueue].pop();rateQueue.delete(k);rating=k;
+  const h=copy(level);
+  if(rater===undefined)try{
+    const code=$("core").textContent+";onmessage=e=>{const g=rateLevel(e.data.h);let s;while(!(s=g.next()).done);postMessage({k:e.data.k,r:s.value})}";
+    rater=new Worker(URL.createObjectURL(new Blob([code],{type:"text/javascript"})));
+    rater.onmessage=e=>rated(e.data.k,e.data.r);
+    rater.onerror=e=>{e.preventDefault();rater.terminate();rater=null;const again=rating;rating=null;if(again&&viewing)rateQueue.set(again,viewing.level);rateNext()};
+  }catch(e){rater=null}
+  if(rater)return rater.postMessage({k,h});
+  const g=rateLevel(h),slice=()=>{const end=performance.now()+10;let s;do s=g.next();while(!s.done&&performance.now()<end);s.done?rated(k,s.value):setTimeout(slice)};
+  slice();
 }
 /* a row in a list: tapping it opens the level's own page, where the actions are */
 let viewing=null,fromPage=null;
@@ -1871,14 +1952,14 @@ function row(level,author,actions,owner){
   const [hazards,extras]=counts(level);
   add("strong",safeName(level.name));add("em","By "+author);add("span",`${level.size?["","Large · ","Huge · "][level.size]:""}Par ${level.par} · ${hazards} ${hazards===1?"hazard":"hazards"} · ${extras} ${extras===1?"obstacle":"obstacles"}${ONLINE&&list.title==="My levels"&&beaten(level)?" · beaten":""}`);
   const view=document.createElement("span");view.className="view";view.textContent="View";
-  r.append(badge(level.par),t,view);return r;
+  r.append(badge(level),t,view);return r;
 }
 function levelPage(v){
   viewing=v;const {level,author,actions}=v,[hazards,extras]=counts(level);
   show("level");$("info").textContent="";$("lname").textContent=safeName(level.name);$("lby").textContent="By "+author;
   if(SUPA&&session&&v.owner){const b=btn("By "+author+" · View profile",()=>viewProfile(v.owner,()=>$("over").hidden=true));$("lby").replaceChildren(b)}
-  $("ldiff").replaceChildren(badge(level.par));
-  $("lstats").replaceChildren(...[["Par",level.par],["Size",["Standard","Large","Huge"][level.size||0]],["Hazards",hazards],["Obstacles",extras]].flatMap(([k,x])=>{const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=k;dd.textContent=x;return[dt,dd]}));
+  $("ldiff").replaceChildren(badge(level));
+  $("lstats").replaceChildren(...[["Par",level.par],["Size",["Standard","Large","Huge"][level.size||0]],["Hazards",hazards],["Obstacles",extras],["Test player made par",ratings[rateKey(level)]==null?"...":chance(ratings[rateKey(level)])]].flatMap(([k,x])=>{const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=k;dd.textContent=x;if(k.startsWith("Test")){dd.className="chance";dd.dataset.k=rateKey(level)}return[dt,dd]}));
   const best=prof.levelBests?.[bestKey(level)];
   $("lbest").textContent=best==null?"No best score yet":`Your best: ${best} ${best===1?"stroke":"strokes"} (${rel(best-level.par)})`;
   const tune=TUNES[level.song]||TUNES.course;
