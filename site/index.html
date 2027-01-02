@@ -349,6 +349,29 @@ body:not(.still) #over:not([hidden]) #panel{animation:popin .25s cubic-bezier(.3
 #panel button:active{transform:translateY(2px);box-shadow:0 1px 0 #061b4a}
 #panel button.inv{background:#5cc51f}
 #panel button.soft{background:#7684a3}
+#panel button[data-tone="green"]{background:#3fae1c}
+#panel button[data-tone="red"]{background:#e0432a}
+#panel button[data-tone="orange"]{background:#f57c0f}
+#panel button[data-tone="purple"]{background:#8b4fe0}
+#panel button[data-tone="pink"]{background:#e0408f}
+#panel button[data-tone="gold"]{background:#d99100}
+#panel button[data-tone="teal"]{background:#0f9fb5}
+#panel .holes button:nth-child(6n+1),#panel .ltabs button:nth-child(6n+1){background:#3fae1c}
+#panel .holes button:nth-child(6n+2),#panel .ltabs button:nth-child(6n+2){background:#f57c0f}
+#panel .holes button:nth-child(6n+3),#panel .ltabs button:nth-child(6n+3){background:#8b4fe0}
+#panel .holes button:nth-child(6n+4),#panel .ltabs button:nth-child(6n+4){background:#e0408f}
+#panel .holes button:nth-child(6n+5),#panel .ltabs button:nth-child(6n+5){background:#0f9fb5}
+#panel .holes button:nth-child(6n+6),#panel .ltabs button:nth-child(6n+6){background:#d99100}
+#panel .ltabs button[aria-pressed="true"]{box-shadow:0 0 0 3px #ffe14d}
+#kit #ktabs button:nth-child(3n+1){background:#3fae1c}#kit #ktabs button:nth-child(3n+2){background:#f57c0f}#kit #ktabs button:nth-child(3n){background:#8b4fe0}
+#kit #ktabs button[aria-pressed="true"]{box-shadow:0 0 0 4px #ffe14d}
+#kit .karrow{background:#f57c0f}
+#hub #tiles .tile:nth-child(6n+1){background:#3fae1c}
+#hub #tiles .tile:nth-child(6n+2){background:#f57c0f}
+#hub #tiles .tile:nth-child(6n+3){background:#8b4fe0}
+#hub #tiles .tile:nth-child(6n+4){background:#e0408f}
+#hub #tiles .tile:nth-child(6n+5){background:#0f9fb5}
+#hub #tiles .tile:nth-child(6n+6){background:#d99100}
 #panel .fadd{display:flex;gap:8px;margin-bottom:4px}
 #panel .fadd input{flex:1;min-width:0;margin:0;background:#fff;color:#10245c;border:3px solid #10245c;border-radius:10px;padding:8px 10px;font:600 15px Fredoka,system-ui,sans-serif}
 #panel .fadd button{flex:none;width:auto;padding:6px 16px}
@@ -713,7 +736,17 @@ const par=n=>course.slice(0,n).reduce((a,h)=>a+h.par,0);
 const rel=n=>n===0?"even":n>0?"+"+n:""+n;
 const store=(k,v)=>{if(frozen)return true;try{localStorage.setItem(k,JSON.stringify(v));changed(k);return true}catch(e){return false}};
 const copy=o=>JSON.parse(JSON.stringify(o));
-function btn(label,fn){const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=()=>fn(b);return b}
+/* pop-up buttons are colored by what they do; the first match wins */
+const TONES=[["green",/^(\u2714 )?(front nine|back nine|all 18)/i],
+  ["red",/^(exit|leave|delete|remove|ban|sign out|decline|restart|start a new)/i],
+  ["orange",/^(back|close|cancel|menu|done)/i],
+  ["purple",/friend|invite|standings|chat|code|spectate|watch/i],
+  ["pink",/owner|difficulty|rename|unban/i],
+  ["gold",/score|published|my levels|copy|share|refresh|try again|zoom/i],
+  ["teal",/join|sign in|view|find|song|music|sound|effects/i],
+  ["green",/play|start|create|next|buy|save|publish|accept|add|ok|keep|continue|use it|go |send/i]];
+const tone=label=>TONES.find(t=>t[1].test(label))?.[0];
+function btn(label,fn){const b=document.createElement("button");b.type="button";b.textContent=label;const t=tone(label);if(t)b.dataset.tone=t;b.onclick=()=>fn(b);return b}
 let shows=0;
 /* moving between screens: going deeper slides in from the right, going back slides off to the right */
 const SCREENS={menu:"lobby",hub:"hub",kit:"kit",shop:"shop",browse:"browse",level:"lvl"},DEPTH={menu:0,hub:1,kit:1,shop:2,browse:2,level:2.5,edit:3,play:3};
@@ -1284,10 +1317,10 @@ function lobby(){
   const big="min(30vw,26vh,150px)",small="min(23vw,19vh,106px)";
   $("main").replaceChildren(orb("My ball","ball","#9b59f6",small,ballShop),orb("Play","play","#ff8a1f",big,chooseRound),orb("Creative","build","#e8457c",small,createMenu));
   $("side").replaceChildren(orb(prof.name,"user","#12a5a0","64px",profile),...(SUPA?[orb(requests?`Friends (${requests})`:"Friends","heart","#e0432a","64px",()=>friends())]:[]));
-  $("dock").replaceChildren(orb("Trophies","cup","#1d6fe0","58px",trophies),orb("Settings","gear","#1d6fe0","58px",settings),orb("Stats","bars","#1d6fe0","58px",stats));
+  $("dock").replaceChildren(orb("Trophies","cup","#d99100","58px",trophies),orb("Settings","gear","#8b4fe0","58px",settings),orb("Stats","bars","#3fae1c","58px",stats));
 }
 /* newest first: add an entry here with every update, the top one is the version shown on the menu */
-const VERSIONS=[["1.35","Jan 2",["The playing screen and its buttons now use the menu colors"]],
+const VERSIONS=[["1.36","Jan 2",["Menu buttons now have more colors"]],["1.35","Jan 2",["The playing screen and its buttons now use the menu colors"]],
   ["1.34","Jan 1",["The scorecard and hole details now use the blue design"]],
   ["1.33","Jan 1",["Play again: start a rematch from the multiplayer results screen"]],
   ["1.32","Jan 1",["Beach ball and Eight ball now have the higher prices too"]],
