@@ -380,6 +380,14 @@ body:not(.still) #over:not([hidden]) #panel{animation:popin .25s cubic-bezier(.3
 #card .now{background:#ffe14d;color:#10245c}
 #info{text-align:center;text-wrap:balance;background:#1260cc;color:#fff;border:3px solid #fff;border-radius:12px;box-shadow:0 0 0 3px #10245c;padding:3px 10px;margin-right:3px;font-family:Fredoka,system-ui,sans-serif;font-weight:700;font-size:13px}
 #info:empty{display:none}
+/* the playing screen wears the same blue as the menus */
+body:not(.editing){background:#1260cc;color:#fff;font-family:Fredoka,system-ui,sans-serif}
+body:not(.editing)::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:repeating-linear-gradient(90deg,#0003 0 1px,transparent 1px 40px),repeating-linear-gradient(#0003 0 1px,transparent 1px 40px)}
+body:not(.editing)>header h1{color:#fff;text-shadow:0 3px 0 #0b1d4d}
+body:not(.editing)>footer #hint{color:#fff;font-weight:700}
+body:not(.editing)>footer button{font-family:Fredoka,system-ui,sans-serif;font-weight:700;color:#fff;text-shadow:0 1px 0 #10245c,0 0 3px #10245c;background:#5cc51f;border:3px solid #fff;box-shadow:0 0 0 3px #10245c;border-radius:12px;margin-right:3px}
+body:not(.editing)>footer button:first-of-type{background:#ff8a1f}
+body:not(.editing) canvas{box-shadow:0 0 0 3px #fff,0 0 0 6px #10245c,0 9px 0 6px #061b4a80}
 #panel{--fg:#fff;--muted:#dbe8ff;--line:#ffffff40;--flag:#ffe14d;--card:#0003}
 #panel input,#panel select,#panel textarea{background:#fff;color:#10245c;border:3px solid #10245c;border-radius:10px;font-family:Fredoka,system-ui,sans-serif;font-weight:600}
 #panel input::placeholder{color:#6b7694}
@@ -1279,7 +1287,7 @@ function lobby(){
   $("dock").replaceChildren(orb("Trophies","cup","#1d6fe0","58px",trophies),orb("Settings","gear","#1d6fe0","58px",settings),orb("Stats","bars","#1d6fe0","58px",stats));
 }
 /* newest first: add an entry here with every update, the top one is the version shown on the menu */
-const VERSIONS=[
+const VERSIONS=[["1.35","Jan 2",["The playing screen and its buttons now use the menu colors"]],
   ["1.34","Jan 1",["The scorecard and hole details now use the blue design"]],
   ["1.33","Jan 1",["Play again: start a rematch from the multiplayer results screen"]],
   ["1.32","Jan 1",["Beach ball and Eight ball now have the higher prices too"]],
