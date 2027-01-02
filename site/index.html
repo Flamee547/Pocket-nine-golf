@@ -1212,6 +1212,7 @@ function lobby(){
 }
 /* newest first: add an entry here with every update, the top one is the version shown on the menu */
 const VERSIONS=[
+  ["1.31","Jan 1",["Everything in the shop costs 5 times more"]],
   ["1.30","Jan 1",["Three owner-only cosmetics"]],
   ["1.29","Jan 1",["Multiplayer chat: in the lobby, between holes, on the results and from a Chat button while you play"]],
   ["1.28","Dec 31",["The owner can set the difficulty of any online level"]],
@@ -2242,15 +2243,15 @@ addEventListener("keydown",e=>{
 function fit(){const s=$("stage"),k=Math.max(.2,Math.min(s.clientWidth/W,s.clientHeight/H,1.6)),d=devicePixelRatio||1;cv.style.width=W*k+"px";cv.style.height=H*k+"px";cv.width=W*k*d;cv.height=H*k*d;}
 /* effects: purely visual, never touch the physics */
 /* name: [price, main color, pattern, second color] */
-const BALLS={White:[0,"#ffffff"],Sunshine:[50,"#ffe14d"],Coral:[50,"#ff6b5e"],Sky:[75,"#5fd0ff"],Lime:[75,"#a8f05a"],Grape:[100,"#c58bff"],
-Stripe:[150,"#ffffff","stripe","#e53935"],"Beach ball":[200,"#ffffff","beach"],"Eight ball":[250,"#161616","eight"],
-Melon:[300,"#ff5c6c","melon","#2e9e47"],Galaxy:[400,"#35206e","galaxy"],Rainbow:[600,"#ff5c6c","rainbow"],Gold:[1000,"#ffc928","gold"],
+const BALLS={White:[0,"#ffffff"],Sunshine:[250,"#ffe14d"],Coral:[250,"#ff6b5e"],Sky:[375,"#5fd0ff"],Lime:[375,"#a8f05a"],Grape:[500,"#c58bff"],
+Stripe:[750,"#ffffff","stripe","#e53935"],"Beach ball":[200,"#ffffff","beach"],"Eight ball":[250,"#161616","eight"],
+Melon:[1500,"#ff5c6c","melon","#2e9e47"],Galaxy:[2000,"#35206e","galaxy"],Rainbow:[3000,"#ff5c6c","rainbow"],Gold:[5000,"#ffc928","gold"],
 /* price 0 and not owned from the start: trophy rewards, never sold */
 Tennis:[0,"#d4f23a","tennis"],Blueprint:[0,"#1d6fe0","blueprint"],Champion:[0,"#10245c","champion"],
 /* owner only: hidden from everyone else */
 Crown:[0,"#ff1493","crown"]};
 /* clubs: [price, head color, edge color, grip color, head shape]. Looks only, every club hits the same */
-const CLUBS={Classic:[0,"#aeb9c6","#10245c","#c62828","blade"],Wooden:[100,"#c98a4b","#4a2408","#2e7d32","mallet"],Candy:[150,"#ff6fb5","#6b1142","#35c3ff","mallet"],Midnight:[250,"#2b2d42","#000000","#8d5cf6","fang"],Ice:[300,"#bff3ff","#14708a","#1e88e5","blade"],Lava:[400,"#ff6a1f","#5a1000","#222222","fang"],Gold:[800,"#ffc928","#7a5200","#10245c","mallet"],
+const CLUBS={Classic:[0,"#aeb9c6","#10245c","#c62828","blade"],Wooden:[500,"#c98a4b","#4a2408","#2e7d32","mallet"],Candy:[750,"#ff6fb5","#6b1142","#35c3ff","mallet"],Midnight:[1250,"#2b2d42","#000000","#8d5cf6","fang"],Ice:[1500,"#bff3ff","#14708a","#1e88e5","blade"],Lava:[2000,"#ff6a1f","#5a1000","#222222","fang"],Gold:[4000,"#ffc928","#7a5200","#10245c","mallet"],
 Bronze:[0,"#cd7f32","#4a2408","#6b1142","blade"],Silver:[0,"#e8eef5","#4a5563","#222222","fang"],Diamond:[0,"#7ff3ff","#0b5d73","#ff1493","gem"],
 Royal:[0,"#ffd23f","#7a5200","#ff1493","crown"]};
 /* a putter seen from above, striking face at x=0 and pointing +x */
@@ -2302,7 +2303,7 @@ function burst(x,y,n,colors,speed,life,size,kind="dot"){
 const ripple=(x,y,r,c,life,delay=0)=>{if(!calm)fx.push({kind:"ring",x,y,vx:0,vy:0,age:-delay,life,size:r,c})};
 function splash(x,y){ripple(x,y,30,"#fff",.7);ripple(x,y,42,"#c8ecff",.9,.15);burst(x,y,22,["#fff","#9fd8ff"],130,.6,3.5)}
 /* what happens when your ball drops in: [price]. Looks only */
-const SINKS={Confetti:[0],Fireworks:[150],Hearts:[150],Bubbles:[200],Stars:[250],Coins:[300],Rainbow:[400],Vortex:[500],Lightning:[0],Supernova:[0],Coronation:[0]};
+const SINKS={Confetti:[0],Fireworks:[750],Hearts:[750],Bubbles:[1000],Stars:[1250],Coins:[1500],Rainbow:[2000],Vortex:[2500],Lightning:[0],Supernova:[0],Coronation:[0]};
 const PARTY=["#ffd23f","#ff3d2e","#4fc3f7","#fff","#ff8ad0"];
 /* d is strokes against par: the better the hole, the bigger the show */
 function sinkShow(name,x,y,d){
