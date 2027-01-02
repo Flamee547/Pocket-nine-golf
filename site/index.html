@@ -914,7 +914,7 @@ function drawGhosts(){
   for(const o of ghosts.values()){
     if(o.h!==st.hole||o.done||clock()-o.at>8)continue;
     o.x+=(o.tx-o.x)*.2;o.y+=(o.ty-o.y)*.2;
-    g.globalAlpha=.5;paintBall(g,o.x,o.y,R,o.skin);g.strokeStyle="#111";g.lineWidth=2;g.beginPath();g.arc(o.x,o.y,R,0,7);g.stroke();
+    g.globalAlpha=.5;paintBall(g,o.x,o.y,R,o.skin==="Crown"&&!ownerName(o.name)?"White":o.skin);g.strokeStyle="#111";g.lineWidth=2;g.beginPath();g.arc(o.x,o.y,R,0,7);g.stroke();
     g.globalAlpha=.9;g.font="700 12px Fredoka,system-ui";g.textAlign="center";g.lineWidth=3;g.strokeStyle="#000a";g.strokeText(o.name,o.x,o.y-R-6);g.fillStyle="#fff";g.fillText(o.name,o.x,o.y-R-6);
     if(ownerName(o.name))ownerBadge(o.x,o.y-R-20);
   }
@@ -1010,7 +1010,7 @@ async function shareProfile(){
 const ownerTag=()=>{const e=document.createElement("small");e.className="otag";e.textContent="OWNER";return e};
 function playerCard(name,stats,levels,boss){
   const el=document.createElement("div");el.className="pcard";
-  const c=document.createElement("canvas");c.width=c.height=80;ballArt(c,BALLS[stats.ball]?stats.ball:"White");
+  const c=document.createElement("canvas");c.width=c.height=80;ballArt(c,BALLS[stats.ball]&&(stats.ball!=="Crown"||boss)?stats.ball:"White");
   const h=document.createElement("strong");h.textContent=name;
   const d=document.createElement("dl"),num=x=>Number.isFinite(x)?x:"-";
   for(const [k,v] of [["Best 18",stats.all],["Front nine",stats.front],["Back nine",stats.back],["Holes sunk",stats.sunk],["Holes in one",stats.aces],...(levels==null?[]:[["Published",levels]])]){
@@ -1212,6 +1212,7 @@ function lobby(){
 }
 /* newest first: add an entry here with every update, the top one is the version shown on the menu */
 const VERSIONS=[
+  ["1.30","Jan 1",["Three owner-only cosmetics"]],
   ["1.29","Jan 1",["Multiplayer chat: in the lobby, between holes, on the results and from a Chat button while you play"]],
   ["1.28","Dec 31",["The owner can set the difficulty of any online level"]],
   ["1.27","Dec 31",["Four new difficulties: Beginner, Insane, Extreme and Nightmare"]],
@@ -1298,6 +1299,7 @@ function sinkArt(c,name){
   else if(name==="Bubbles"){for(const [px,py,r] of [[-8,6,15],[13,-7,11],[-9,-17,7]]){circle(px,py,r,"#bfeaff","#14708a",2);circle(px-r*.35,py-r*.35,r*.22,"#fff")}}
   else if(name==="Coins"){at("coin",-7,7,16,"#ffd23f");at("coin",12,-11,12,"#ffd23f")}
   else if(name==="Lightning"){g.lineJoin="round";g.beginPath();[[4,-26],[-14,4],[-2,4],[-8,26],[15,-7],[2,-7],[11,-26]].forEach(([a,b])=>g.lineTo(a,b));g.closePath();g.fillStyle="#ffd23f";g.fill();g.strokeStyle="#10245c";g.lineWidth=3;g.stroke()}
+  else if(name==="Coronation"){g.beginPath();CROWN.forEach(([a,b],i)=>g[i?"lineTo":"moveTo"](a*22,b*22));g.closePath();g.fillStyle="#ffd23f";g.fill();g.strokeStyle="#10245c";g.lineWidth=3;g.stroke();for(const a of [-11,0,11])circle(a,8,3.2,"#ff1493")}
   else if(name==="Supernova"){for(let i=0;i<12;i++){const a=i/12*6.283,q=i%2?19:27;line(i%2?"#ff8a1f":"#ffd23f",3.5,()=>{g.moveTo(Math.cos(a)*9,Math.sin(a)*9);g.lineTo(Math.cos(a)*q,Math.sin(a)*q)})}circle(0,0,9,"#fff","#ff1493",3)}
   else if(name==="Rainbow"){["#e53935","#fb8c00","#fdd835","#43a047","#1e88e5","#8e44d8"].forEach((col,i)=>line(col,3.6,()=>g.arc(0,12,27-i*3.4,Math.PI,Math.PI*2)))}
   else if(name==="Vortex"){["#8d5cf6","#35c3ff","#10245c"].forEach((col,j)=>line(col,4,()=>{for(let i=0;i<=40;i++){const r=3+i*.6,a=i*.22+j*2.1;g[i?"lineTo":"moveTo"](Math.cos(a)*r,Math.sin(a)*r)}}))}
@@ -1305,12 +1307,26 @@ function sinkArt(c,name){
   else{[[-16,-12,"#ffd23f"],[4,-18,"#ff3d2e"],[17,-3,"#4fc3f7"],[-6,3,"#ff8ad0"],[-18,16,"#5cc51f"],[10,15,"#8d5cf6"]].forEach(([px,py,col],i)=>{g.save();g.translate(px,py);g.rotate(i*1.1);g.fillStyle=col;g.fillRect(-7,-4,14,8);g.restore()})}
   g=keep;
 }
+const CROWN=[[-1,.65],[-1,-.6],[-.5,-.05],[0,-.85],[.5,-.05],[1,-.6],[1,.65]];
 const KIND={sink:{all:()=>SINKS,have:"sinks",on:"sink",art:(c,n)=>sinkArt(c,n),word:"effect",tab:"Sink effects"},ball:{all:()=>BALLS,have:"owned",on:"ball",art:(c,n)=>ballArt(c,n)},club:{all:()=>CLUBS,have:"clubs",on:"club",art:(c,n)=>clubArt(c,n)}};
 function clubArt(c,name){const x=c.getContext("2d"),k=c.width/62;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);x.save();x.translate(c.width/2,c.width/2);x.rotate(-.7);x.scale(k,k);x.translate(5,-17);paintClub(x,name);x.restore()}
 const LOCK='<svg viewBox="0 0 24 28" aria-hidden="true"><path d="M7 13V8a5 5 0 0 1 10 0v5" fill="none" stroke="#111" stroke-width="6"/><path d="M7 13V8a5 5 0 0 1 10 0v5" fill="none" stroke="#ccc" stroke-width="3"/><rect x="2" y="12" width="20" height="14" rx="3" fill="#bbb" stroke="#111" stroke-width="2"/><circle cx="12" cy="18" r="2.2" fill="#111"/><path d="M12 18v4" stroke="#111" stroke-width="2"/></svg>';
 function ballArt(c,name){const x=c.getContext("2d"),m=c.width/2,r=m-6;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);paintBall(x,m,m,r,name);x.lineWidth=c.width/18;x.strokeStyle="#111";x.beginPath();x.arc(m,m,r,0,7);x.stroke()}
+/* the owner's set. Others never see it; the database decides who the owner is */
+const OWNER_SET=[["ball","Crown","White"],["club","Royal","Classic"],["sink","Coronation","Confetti"]];
+function ownerKit(yes){
+  let changed=false;
+  for(const [type,name,plain] of OWNER_SET){
+    const K=KIND[type],have=prof[K.have],i=have.indexOf(name);
+    if(yes&&i<0){have.push(name);changed=true}
+    if(!yes&&i>=0){have.splice(i,1);changed=true}
+    if(!yes&&prof[K.on]===name){prof[K.on]=plain;changed=true}
+  }
+  if(changed)saveProf();
+}
+const showable=type=>Object.keys(KIND[type].all()).filter(n=>!OWNER_SET.some(o=>o[1]===n)||prof[KIND[type].have].includes(n));
 function ballShop(){
-  PAGES??=[["ball",Object.keys(BALLS).filter(n=>!BALLS[n][2])],["ball",Object.keys(BALLS).filter(n=>BALLS[n][2])],["club",Object.keys(CLUBS)],["sink",Object.keys(SINKS)]];
+  PAGES=[["ball",showable("ball").filter(n=>!BALLS[n][2])],["ball",showable("ball").filter(n=>BALLS[n][2])],["club",showable("club")],["sink",showable("sink")]];
   grant();show("kit");$("info").textContent="";kitPick=prof.ball;kitPage=PAGES[1][1].includes(prof.ball)?1:0;kit();$("kit").scrollTop=0;
 }
 function kitTurn(p){const was=kitPage;setTimeout(()=>turn("kgrid",Math.sign(p-was)));kitPage=(p+PAGES.length)%PAGES.length;const [type,names]=PAGES[kitPage],on=prof[KIND[type].on];kitPick=on;kit()} /* always picture what is equipped, even from the other ball page */
@@ -1597,7 +1613,7 @@ let owner=false,ownerAsked="";
 const bearer=async()=>session?token().catch(()=>undefined):undefined;
 async function askOwner(){
   if(!session||ownerAsked===session.uid)return;
-  try{owner=(await social("golf_is_owner"))===true;ownerAsked=session.uid}catch(e){}
+  try{owner=(await social("golf_is_owner"))===true;ownerAsked=session.uid;ownerKit(owner)}catch(e){}
 }
 function pickDifficulty(id,level){
   const shut=()=>$("over").hidden=true,now=chosen.get(level)??null;
@@ -2230,10 +2246,13 @@ const BALLS={White:[0,"#ffffff"],Sunshine:[50,"#ffe14d"],Coral:[50,"#ff6b5e"],Sk
 Stripe:[150,"#ffffff","stripe","#e53935"],"Beach ball":[200,"#ffffff","beach"],"Eight ball":[250,"#161616","eight"],
 Melon:[300,"#ff5c6c","melon","#2e9e47"],Galaxy:[400,"#35206e","galaxy"],Rainbow:[600,"#ff5c6c","rainbow"],Gold:[1000,"#ffc928","gold"],
 /* price 0 and not owned from the start: trophy rewards, never sold */
-Tennis:[0,"#d4f23a","tennis"],Blueprint:[0,"#1d6fe0","blueprint"],Champion:[0,"#10245c","champion"]};
+Tennis:[0,"#d4f23a","tennis"],Blueprint:[0,"#1d6fe0","blueprint"],Champion:[0,"#10245c","champion"],
+/* owner only: hidden from everyone else */
+Crown:[0,"#ff1493","crown"]};
 /* clubs: [price, head color, edge color, grip color, head shape]. Looks only, every club hits the same */
 const CLUBS={Classic:[0,"#aeb9c6","#10245c","#c62828","blade"],Wooden:[100,"#c98a4b","#4a2408","#2e7d32","mallet"],Candy:[150,"#ff6fb5","#6b1142","#35c3ff","mallet"],Midnight:[250,"#2b2d42","#000000","#8d5cf6","fang"],Ice:[300,"#bff3ff","#14708a","#1e88e5","blade"],Lava:[400,"#ff6a1f","#5a1000","#222222","fang"],Gold:[800,"#ffc928","#7a5200","#10245c","mallet"],
-Bronze:[0,"#cd7f32","#4a2408","#6b1142","blade"],Silver:[0,"#e8eef5","#4a5563","#222222","fang"],Diamond:[0,"#7ff3ff","#0b5d73","#ff1493","gem"]};
+Bronze:[0,"#cd7f32","#4a2408","#6b1142","blade"],Silver:[0,"#e8eef5","#4a5563","#222222","fang"],Diamond:[0,"#7ff3ff","#0b5d73","#ff1493","gem"],
+Royal:[0,"#ffd23f","#7a5200","#ff1493","crown"]};
 /* a putter seen from above, striking face at x=0 and pointing +x */
 function paintClub(c,name){
   const [,head,edge,grip,shape]=CLUBS[name]||CLUBS.Classic;
@@ -2243,6 +2262,7 @@ function paintClub(c,name){
   c.beginPath();
   if(shape==="mallet"){c.moveTo(0,-12);c.lineTo(0,12);c.bezierCurveTo(-18,14,-18,-14,0,-12)}
   else if(shape==="fang")[[0,-13],[0,13],[-16,13],[-16,6],[-7,4],[-7,-4],[-16,-6],[-16,-13]].forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));
+  else if(shape==="crown")[[0,-11],[0,11],[-17,14],[-9,5],[-19,0],[-9,-5],[-17,-14]].forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));
   else if(shape==="gem")[[0,-9],[0,9],[-6,15],[-16,0],[-6,-15]].forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));
   else c.roundRect(-9,-12,9,24,3);
   c.closePath();c.fillStyle=head;c.fill();c.lineWidth=2;c.strokeStyle=edge;c.stroke();
@@ -2262,6 +2282,7 @@ function paintBall(c,x,y,r,name){
   else if(kind==="rainbow")["#ff5c6c","#ffa53b","#ffe14d","#5ccf5c","#4fc3f7","#a970ff"].forEach((col,i)=>{c.fillStyle=col;c.fillRect(x-r,y-r+i*r/3,r*2,r/3+.5)});
   else if(kind==="tennis"){c.strokeStyle="#fff";c.lineWidth=r*.16;for(const d of [-1,1]){c.beginPath();c.arc(x+d*r*1.25,y,r*.95,0,7);c.stroke()}}
   else if(kind==="blueprint"){c.strokeStyle="#ffffffc0";c.lineWidth=r*.08;c.beginPath();for(const k of [-.5,0,.5]){c.moveTo(x+k*r,y-r);c.lineTo(x+k*r,y+r);c.moveTo(x-r,y+k*r);c.lineTo(x+r,y+k*r)}c.stroke()}
+  else if(kind==="crown"){c.fillStyle="#ffd23f";c.strokeStyle="#10245c";c.lineWidth=r*.09;c.beginPath();CROWN.forEach(([a,b],i)=>c[i?"lineTo":"moveTo"](x+a*r*.66,y+b*r*.66));c.closePath();c.fill();c.stroke()}
   else if(kind==="champion"){c.fillStyle="#ffd23f";c.beginPath();for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,q=(i%2?.34:.76)*r;c.lineTo(x+Math.cos(a)*q,y+Math.sin(a)*q)}c.fill()}
   else if(kind==="gold"){dot(.25,.25,.7,"#e0a100");dot(-.35,-.35,.3,"#fff3b0")}
   else for(const [a,b] of [[.15,.3],[.42,0],[0,-.15]])dot(a,b,.13,"#00000030");
@@ -2281,7 +2302,7 @@ function burst(x,y,n,colors,speed,life,size,kind="dot"){
 const ripple=(x,y,r,c,life,delay=0)=>{if(!calm)fx.push({kind:"ring",x,y,vx:0,vy:0,age:-delay,life,size:r,c})};
 function splash(x,y){ripple(x,y,30,"#fff",.7);ripple(x,y,42,"#c8ecff",.9,.15);burst(x,y,22,["#fff","#9fd8ff"],130,.6,3.5)}
 /* what happens when your ball drops in: [price]. Looks only */
-const SINKS={Confetti:[0],Fireworks:[150],Hearts:[150],Bubbles:[200],Stars:[250],Coins:[300],Rainbow:[400],Vortex:[500],Lightning:[0],Supernova:[0]};
+const SINKS={Confetti:[0],Fireworks:[150],Hearts:[150],Bubbles:[200],Stars:[250],Coins:[300],Rainbow:[400],Vortex:[500],Lightning:[0],Supernova:[0],Coronation:[0]};
 const PARTY=["#ffd23f","#ff3d2e","#4fc3f7","#fff","#ff8ad0"];
 /* d is strokes against par: the better the hole, the bigger the show */
 function sinkShow(name,x,y,d){
@@ -2310,6 +2331,11 @@ function sinkShow(name,x,y,d){
     for(let j=0;j<n(5);j++){const top=any(-90,90),pts=[[x+top,y-150]];for(let i=1;i<6;i++)pts.push([x+top*(1-i/6)+any(-18,18),y-150+i*25]);pts.push([x,y]);
       add("bolt",{pts,age:-j*.14,life:.42,c:j%2?"#fff":"#ffe14d"});ripple(x,y,34+j*6,"#ffe14d",.35,j*.14)}
     spray("spark",24,()=>({life:any(.6,1.1),c:pick(["#ffe14d","#fff","#4fc3f7"])}));
+  }else if(name==="Coronation"){
+    add("crown",{y:y-120,g:200,drag:0,life:1.15,size:22,c:"#ffd23f"});
+    ["#ffd23f","#ff1493","#ffd23f"].forEach((c,i)=>ripple(x,y,48+i*24,c,.8,1+i*.12));
+    for(let i=0;i<n(16);i++){const a=any(3.5,5.9),v=any(140,300);add("crown",{vx:Math.cos(a)*v,vy:Math.sin(a)*v,g:420,drag:.6,age:-1,life:1.2,size:any(6,10),c:pick(["#ffd23f","#ff1493","#fff"])})}
+    spray("star",18,()=>({age:-any(1,1.2),life:any(.8,1.3),size:any(4,9),c:pick(["#ffd23f","#fff","#ff8ad0"])}));
   }else if(name==="Supernova"){
     ["#fff","#ffd23f","#ff8a1f","#ff1493","#8d5cf6"].forEach((c,i)=>ripple(x,y,45+i*22,c,.8,i*.09));
     for(let i=0;i<n(36);i++){const a=i/36*6.283,v=i%2?260:170;add("spark",{vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1.2,c:pick(["#fff","#ffd23f","#ff8a1f"])})}
@@ -2326,6 +2352,7 @@ const STAR=Array.from({length:10},(_,i)=>{const a=i*Math.PI/5-Math.PI/2,r=i%2?.4
 function sinkShape(p,k){
   const s=p.size;g.save();g.translate(p.x,p.y);g.fillStyle=p.c;g.strokeStyle="#10245c";g.lineWidth=1.5;g.beginPath();
   if(p.kind==="heart"){g.moveTo(0,s*.9);g.bezierCurveTo(-s*1.7,-s*.2,-s*.6,-s*1.4,0,-s*.4);g.bezierCurveTo(s*.6,-s*1.4,s*1.7,-s*.2,0,s*.9);g.fill();g.stroke()}
+  else if(p.kind==="crown"){CROWN.forEach(([x,y],i)=>g[i?"lineTo":"moveTo"](x*s,y*s));g.closePath();g.fill();g.stroke()}
   else if(p.kind==="star"){g.rotate(p.age*4+s);STAR.forEach(([x,y],i)=>g[i?"lineTo":"moveTo"](x*s,y*s));g.closePath();g.fill();g.stroke()}
   else if(p.kind==="bubble"){g.arc(0,0,s,0,7);g.strokeStyle=p.c;g.lineWidth=2;g.stroke();g.beginPath();g.arc(-s*.35,-s*.35,s*.22,0,7);g.fillStyle="#fff";g.fill()}
   else{g.scale(Math.abs(Math.cos(p.age*9+s))*.85+.15,1);g.arc(0,0,s,0,7);g.fill();g.stroke();g.beginPath();g.arc(0,0,s*.5,0,7);g.strokeStyle="#c98a00";g.stroke()}
@@ -2341,7 +2368,7 @@ function effects(dt){
     else if(p.kind==="arc"){g.strokeStyle=p.c;g.lineWidth=8;g.beginPath();g.arc(p.x,p.y,p.size,Math.PI,Math.PI*(1+Math.min(1,k*2.5)));g.stroke()}
     else if(p.kind==="bolt"){g.globalAlpha=Math.floor(p.age*22)%3===1?.5:1;g.lineJoin="round";for(const [w,col] of [[8,"#10245c"],[4,p.c]]){g.lineWidth=w;g.strokeStyle=col;g.beginPath();p.pts.forEach(([a,b])=>g.lineTo(a,b));g.stroke()}}
     else if(p.kind==="swirl"){const r=p.reach*(1-k),a=p.turn+k*9;g.globalAlpha=1;circle(p.cx+Math.cos(a)*r,p.cy+Math.sin(a)*r,p.size*(1-k*.6),p.c)}
-    else if(["heart","star","bubble","coin"].includes(p.kind))sinkShape(p,k);
+    else if(["heart","star","bubble","coin","crown"].includes(p.kind))sinkShape(p,k);
     else circle(p.x,p.y,p.size*(1-k*.6),p.c);
   }
   g.globalAlpha=1;
@@ -2483,9 +2510,11 @@ function start(d){
 window.claude?.hot?.snapshot?.(()=>({st,mode,draft,round:roundKey(course),course:roundKey(course)?null:course,testing,levels}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 /* pick up a saved sign-in */
+if(!SUPA)ownerKit(false);
 if(SUPA){
   session=read("golfAuth");
   if(session&&read("golfSync")?.user!==session.uid){session=null;write("golfAuth",null)} /* a sign-in that never finished */
+  if(!session)ownerKit(false);
   refresh();countRequests();
   setInterval(ping,8000);setTimeout(ping,1500);
   countTick();setInterval(countTick,5000);document.addEventListener("visibilitychange",countTick);
