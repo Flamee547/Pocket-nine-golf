@@ -1212,6 +1212,7 @@ function lobby(){
 }
 /* newest first: add an entry here with every update, the top one is the version shown on the menu */
 const VERSIONS=[
+  ["1.32","Jan 1",["Beach ball and Eight ball now have the higher prices too"]],
   ["1.31","Jan 1",["Everything in the shop costs 5 times more"]],
   ["1.30","Jan 1",["Three owner-only cosmetics"]],
   ["1.29","Jan 1",["Multiplayer chat: in the lobby, between holes, on the results and from a Chat button while you play"]],
@@ -2244,7 +2245,7 @@ function fit(){const s=$("stage"),k=Math.max(.2,Math.min(s.clientWidth/W,s.clien
 /* effects: purely visual, never touch the physics */
 /* name: [price, main color, pattern, second color] */
 const BALLS={White:[0,"#ffffff"],Sunshine:[250,"#ffe14d"],Coral:[250,"#ff6b5e"],Sky:[375,"#5fd0ff"],Lime:[375,"#a8f05a"],Grape:[500,"#c58bff"],
-Stripe:[750,"#ffffff","stripe","#e53935"],"Beach ball":[200,"#ffffff","beach"],"Eight ball":[250,"#161616","eight"],
+Stripe:[750,"#ffffff","stripe","#e53935"],"Beach ball":[1000,"#ffffff","beach"],"Eight ball":[1250,"#161616","eight"],
 Melon:[1500,"#ff5c6c","melon","#2e9e47"],Galaxy:[2000,"#35206e","galaxy"],Rainbow:[3000,"#ff5c6c","rainbow"],Gold:[5000,"#ffc928","gold"],
 /* price 0 and not owned from the start: trophy rewards, never sold */
 Tennis:[0,"#d4f23a","tennis"],Blueprint:[0,"#1d6fe0","blueprint"],Champion:[0,"#10245c","champion"],
