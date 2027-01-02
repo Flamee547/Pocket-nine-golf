@@ -803,9 +803,70 @@ function board(final){
   mpLive=live;live.draw();return el;
 }
 function showStandings(){panel("Standings",`Lobby ${M.code}`,[board(false),["Keep playing",()=>$("over").hidden=true]]);poll()}
+/* play again: someone opens a fresh lobby and keeps telling the old one its code, so that
+   players who reach the results later still hear it. Nothing new is needed in the database */
+let nextGame=null,wantNext="",beacon=null,againBtn=null,joining=false;
+const againLabel=()=>nextGame&&nextGame.from===M?.code?"Join next game":M&&wantNext===M.code?"Waiting for the host...":"Play again";
+const paintAgain=()=>{if(againBtn){againBtn.textContent=againLabel();againBtn.disabled=joining||againLabel().startsWith("Waiting")}};
+/* the first player still there in the old lobby opens the new one */
+const leader=()=>(M?.state?.players||[]).find(p=>!p.gone&&p.idle<30);
+const myMatchName=()=>M?.state?.players.find(p=>p.me)?.name||read("golfNick")||prof.name;
+function moveTo(got){dropMatch();wantNext="";nextGame=null;newSeat(got);menu();lobbyRoom()}
+async function joinNext(){
+  if(joining||!M||nextGame?.from!==M.code)return;
+  const mine=M,id=panelId,still=()=>M===mine&&panelId===id&&!$("over").hidden;joining=true;paintAgain();
+  try{
+    const got=await rpc("golf_join",{p_code:nextGame.code,p_name:myMatchName()},await bearer());
+    if(still())moveTo(got);else rpc("golf_leave",{p_id:got.id,p_secret:got.secret}).catch(()=>{});
+  }catch(e){if(still()){$("op").textContent=why(e);wantNext=""}}
+  joining=false;paintAgain();
+}
+async function playAgain(){
+  if(!M||joining)return;
+  if(nextGame?.from===M.code)return joinNext();
+  if(!leader()?.me){wantNext=M.code;$("op").textContent=`You'll join as soon as ${leader()?.name||"the host"} taps Play again.`;return paintAgain()}
+  const mine=M,old=M.code,id=panelId,still=()=>M===mine&&panelId===id&&!$("over").hidden;joining=true;paintAgain();
+  try{
+    const name=myMatchName(),got=await rpc("golf_create",{p_name:name},await bearer());
+    if(still()&&nextGame?.from!==old){moveTo(got);startBeacon(old,got.code,name)}
+    else rpc("golf_leave",{p_id:got.id,p_secret:got.secret}).catch(()=>{});
+  }catch(e){if(still())$("op").textContent=why(e)}
+  joining=false;paintAgain();
+}
+function startBeacon(old,code,name){
+  stopBeacon();
+  const b=beacon={code,at:clock(),ref:1},topic="realtime:golf-"+old;
+  const send=(event,payload,to=topic)=>{if(b.ws?.readyState===1)b.ws.send(JSON.stringify({topic:to,event,payload,ref:String(b.ref++),join_ref:"1"}))};
+  const open=()=>{
+    try{b.ws=new WebSocket(SUPA.url.replace(/^http/,"ws")+"/realtime/v1/websocket?apikey="+encodeURIComponent(SUPA.key)+"&vsn=1.0.0")}catch(e){return}
+    b.ready=false;
+    b.ws.onopen=()=>send("phx_join",{config:{broadcast:{self:false,ack:false},presence:{enabled:false},private:false}});
+    b.ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}if(m.topic===topic&&m.event==="phx_reply"&&m.payload?.status==="ok"){b.ready=true;tell()}};
+  };
+  const tell=()=>{if(b.ready)send("broadcast",{type:"broadcast",event:"again",payload:{code,n:name}})};
+  let ticks=0;
+  b.timer=setInterval(()=>{
+    /* stop once the new match starts, you leave it, or after ten minutes */
+    if(M?.code!==code||M.state?.started||clock()-b.at>600)return stopBeacon();
+    if(!b.ws||b.ws.readyState===3)open();
+    if(++ticks%10===0)send("heartbeat",{},"phoenix");
+    tell();
+  },2500);
+  open();
+}
+function stopBeacon(){if(!beacon)return;clearInterval(beacon.timer);beacon.ws?.close();beacon=null}
+function gotAgain(b){
+  if(!M||!inMatch&&M.scores.length<HOLES.length||!b||typeof b.code!=="string"||!/^[A-Z0-9]{5}$/.test(b.code)||b.code===M.code)return;
+  if(!M.state?.players.some(p=>!p.me&&p.name===b.n))return;
+  if(nextGame?.from===M.code&&nextGame.code===b.code)return;
+  nextGame={from:M.code,code:b.code};
+  if(wantNext===M.code)return joinNext();
+  paintAgain();
+}
 function showResults(){
   const stay=()=>{$("over").hidden=true;menu()};
-  panel("Results",`Lobby ${M.code}`,[board(true),...(SUPA?[chatRoom()]:[]),["Menu",stay],["Leave lobby",()=>leaveMatch(menu)]]);poll();
+  againBtn=btn(againLabel(),playAgain);paintAgain();
+  panel("Results",`Lobby ${M.code}`,[board(true),againBtn,...(SUPA?[chatRoom()]:[]),["Menu",stay],["Leave lobby",()=>leaveMatch(menu)]]);poll();
 }
 /* ghosts: positions travel over Supabase Realtime's broadcast channel, nothing is stored */
 let net=null,hold=null; /* hold: the wait after a hole, kept while you hide its screen to spectate */
@@ -821,6 +882,7 @@ function netOpen(code){
     if(m.topic!==c.topic)return;
     if(m.event==="phx_reply"&&m.payload?.status==="ok")c.ready=true;
     if(m.event==="phx_error"||m.event==="phx_close")c.ws.close();
+    if(m.event==="broadcast"&&m.payload?.event==="again")return gotAgain(m.payload.payload);
     if(m.event==="broadcast"&&m.payload?.event==="chat")return gotChat(m.payload.payload);
     if(m.event!=="broadcast"||m.payload?.event!=="ball")return;
     const b=m.payload.payload;
@@ -1212,6 +1274,7 @@ function lobby(){
 }
 /* newest first: add an entry here with every update, the top one is the version shown on the menu */
 const VERSIONS=[
+  ["1.33","Jan 1",["Play again: start a rematch from the multiplayer results screen"]],
   ["1.32","Jan 1",["Beach ball and Eight ball now have the higher prices too"]],
   ["1.31","Jan 1",["Everything in the shop costs 5 times more"]],
   ["1.30","Jan 1",["Three owner-only cosmetics"]],
